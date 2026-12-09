@@ -1,18 +1,27 @@
 import React, { useState, useEffect } from 'react';
 import { Sparkles, Save, Check, Plus, UploadCloud, Cpu, Loader, GitMerge, FileText } from 'lucide-react';
+import { api } from '../api/client';
+import { useRole } from '../context/RoleContext';
 
 const SubmitRequest = () => {
+  const { currentUserName } = useRole();
+  const [title, setTitle] = useState('');
+  const [dept, setDept] = useState('Operations');
+  const [priority, setPriority] = useState('Medium');
   const [selectedFreq, setSelectedFreq] = useState('');
   const [desc, setDesc] = useState('');
+  const [steps, setSteps] = useState(['', '']);
+  const [idealSolution, setIdealSolution] = useState('');
+  const [selectedBenefits, setSelectedBenefits] = useState([]);
   const [aiSuggestion, setAiSuggestion] = useState(null);
   const [isTyping, setIsTyping] = useState(false);
   const [requestType, setRequestType] = useState('new');
   const [enhancementReason, setEnhancementReason] = useState('');
   const [timeBeforeHrs, setTimeBeforeHrs] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [toastMsg, setToastMsg] = useState('');
 
   const freqMultiplier = { 'Daily': 250, 'Weekly': 52, 'Monthly': 12, 'Ad-hoc': 1 };
-  // ROI shown to user = max potential (full hours saved, Time After = 0)
-  // Actual net saving will be confirmed by developer in My Picked Tasks
   const annualHours = parseFloat(timeBeforeHrs || 0) > 0 && selectedFreq
     ? (parseFloat(timeBeforeHrs) * (freqMultiplier[selectedFreq] || 0)).toFixed(0)
     : null;
@@ -21,65 +30,77 @@ const SubmitRequest = () => {
     : null;
 
   useEffect(() => {
-    if (desc.length < 15) {
+    if (desc.trim().length < 15) {
       setAiSuggestion(null);
       setIsTyping(false);
       return;
     }
     setIsTyping(true);
     const timer = setTimeout(() => {
-      const text = desc.toLowerCase();
-      let result = {
-        tech: 'Power Automate + SharePoint',
-        comp: 'Medium',
-        time: '2-3 Weeks',
-        message: 'Based on your input, a standard approval or tracking workflow is recommended.',
-        duplicate: null,
-        duplicateDev: null,
-        duplicateRef: null
-      };
-
-      if (text.includes('leave') || text.includes('onboarding')) {
-        result.duplicate = 'HR Leave & Onboarding System';
-        result.duplicateDev = 'Vikram';
-        result.duplicateRef = 'REQ-026';
-      } else if (text.includes('banner') || text.includes('creator')) {
-        result.duplicate = 'Banner Creator with React';
-        result.duplicateDev = 'Shantanu';
-        result.duplicateRef = 'REQ-023';
-      } else if (text.includes('microsite')) {
-        result.duplicate = 'Microsite Builder with React';
-        result.duplicateDev = 'Vikram';
-        result.duplicateRef = 'REQ-022';
-      }
-
-      if (text.includes('excel') || text.includes('email') || text.includes('attachment') || text.includes('pdf')) {
-        result.tech = 'Power Automate (Cloud Flow)';
-        result.comp = 'Low';
-        result.time = '1 Week';
-        result.message = 'Since you mentioned emails/Excel, Power Automate is perfect for background data processing and extraction.';
-      } else if (text.includes('form') || text.includes('app') || text.includes('data entry') || text.includes('screen')) {
-        result.tech = 'Power Apps (Canvas App)';
-        result.comp = 'High';
-        result.time = '4 Weeks';
-        result.message = 'A custom Power App will give you the UI forms and data validation needed for this process.';
-      } else if (text.includes('report') || text.includes('dashboard') || text.includes('chart') || text.includes('kpi')) {
-        result.tech = 'Power BI Dashboard';
-        result.comp = 'Medium';
-        result.time = '2 Weeks';
-        result.message = 'Power BI is the ideal tool for visualizing the reports and KPIs you described.';
-      } else if (text.includes('react') || text.includes('custom') || text.includes('website')) {
-        result.tech = 'Custom React Web App';
-        result.comp = 'Very High';
-        result.time = '6+ Weeks';
-        result.message = 'This sounds like a highly custom requirement. A Pro-Code React application is recommended over low-code.';
-      }
-
-      setAiSuggestion(result);
-      setIsTyping(false);
-    }, 1200);
+      api.analyzeCopilot(desc)
+        .then(res => setAiSuggestion(res))
+        .catch(console.error)
+        .finally(() => setIsTyping(false));
+    }, 600);
     return () => clearTimeout(timer);
   }, [desc]);
+
+  const toggleBenefit = (b) => {
+    setSelectedBenefits(prev => prev.includes(b) ? prev.filter(x => x !== b) : [...prev, b]);
+  };
+
+  const handleSubmit = async () => {
+    if (!desc.trim()) {
+      setToastMsg('Please describe the manual task before submitting.');
+      setTimeout(() => setToastMsg(''), 3000);
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const created = await api.createRequest({
+        title: title.trim() || undefined,
+        desc,
+        currentSteps: steps.filter(s => s.trim()).join('\n'),
+        requestType,
+        parentRequestCode: aiSuggestion?.duplicateRef || null,
+        whyNotEnough: enhancementReason.trim() || null,
+        category: aiSuggestion?.tech || 'Power Automate',
+        priority,
+        dept,
+        frequency: selectedFreq || 'Monthly',
+        timeBeforeHrs: parseFloat(timeBeforeHrs || '1'),
+        idealSolution,
+        benefits: selectedBenefits.join(', '),
+        attachments: 0,
+        aiTech: aiSuggestion?.tech || 'Power Automate + SharePoint',
+        aiComp: aiSuggestion?.comp || 'Medium',
+        aiTime: aiSuggestion?.time || '2-3 Weeks',
+        isPotentialDuplicate: Boolean(aiSuggestion?.duplicate),
+        duplicateOf: aiSuggestion?.duplicateRef || null,
+        submittedBy: currentUserName,
+        autoAssignTo: requestType === 'enhancement' ? aiSuggestion?.duplicateDev : null,
+      });
+
+      setToastMsg(`Submitted ${created.id} and saved to SQLite!`);
+      setTimeout(() => setToastMsg(''), 4000);
+      setTitle('');
+      setDesc('');
+      setSteps(['', '']);
+      setIdealSolution('');
+      setSelectedBenefits([]);
+      setTimeBeforeHrs('');
+      setSelectedFreq('');
+      setEnhancementReason('');
+      setRequestType('new');
+      setAiSuggestion(null);
+    } catch (err) {
+      console.error(err);
+      setToastMsg('Failed to submit request.');
+      setTimeout(() => setToastMsg(''), 3000);
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const hasDuplicate = aiSuggestion?.duplicate;
 
@@ -91,8 +112,13 @@ const SubmitRequest = () => {
           <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', margin: 0 }}>Describe your manual process and our Copilot will recommend the best approach.</p>
         </div>
         <div style={{ display: 'flex', gap: 12 }}>
-          <button className="btn-primary" style={{ backgroundColor: 'var(--success-green)', padding: '6px 16px', fontSize: '0.9rem' }}>
-            {requestType === 'enhancement' ? 'Submit Enhancement' : 'Submit Request'} <Check size={16} />
+          <button
+            className="btn-primary"
+            onClick={handleSubmit}
+            disabled={submitting}
+            style={{ backgroundColor: 'var(--success-green)', padding: '6px 16px', fontSize: '0.9rem', opacity: submitting ? 0.7 : 1 }}
+          >
+            {submitting ? 'Saving...' : (requestType === 'enhancement' ? 'Submit Enhancement' : 'Submit Request')} <Check size={16} />
           </button>
         </div>
       </div>
@@ -124,6 +150,18 @@ const SubmitRequest = () => {
           <div style={{ padding: '20px 24px' }}>
             <h2 style={{ fontSize: '1.1rem', marginBottom: 16, color: 'var(--primary-blue)' }}>1. Problem & Process</h2>
             
+            <div className="form-group" style={{ marginBottom: 16 }}>
+              <label className="form-label" style={{ fontSize: '0.95rem' }}>Request Title</label>
+              <input
+                type="text"
+                className="form-control"
+                style={{ fontSize: '0.9rem', padding: '10px 12px' }}
+                placeholder="e.g. Automated Weekly Sales Report"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </div>
+
             <div className="form-group" style={{ marginBottom: 20 }}>
               <label className="form-label" style={{ fontSize: '0.95rem' }}>Describe the manual task</label>
               <textarea 
@@ -175,10 +213,21 @@ const SubmitRequest = () => {
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label" style={{ fontSize: '0.95rem' }}>Current Steps</label>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 12 }}>
-                <input type="text" className="form-control" style={{ fontSize: '0.9rem', padding: '10px 12px' }} placeholder="1. E.g. Download file" />
-                <input type="text" className="form-control" style={{ fontSize: '0.9rem', padding: '10px 12px' }} placeholder="2. E.g. Clean data" />
+                {steps.map((step, idx) => (
+                  <input
+                    key={idx}
+                    type="text"
+                    className="form-control"
+                    style={{ fontSize: '0.9rem', padding: '10px 12px' }}
+                    placeholder={`${idx + 1}. E.g. ${idx === 0 ? 'Download file' : 'Clean data'}`}
+                    value={step}
+                    onChange={(e) => setSteps(prev => prev.map((s, i) => i === idx ? e.target.value : s))}
+                  />
+                ))}
               </div>
-              <button className="btn-secondary" style={{ fontSize: '0.85rem', padding: '6px 12px' }}><Plus size={14} /> Add Step</button>
+              <button type="button" className="btn-secondary" style={{ fontSize: '0.85rem', padding: '6px 12px' }} onClick={() => setSteps(prev => [...prev, ''])}>
+                <Plus size={14} /> Add Step
+              </button>
             </div>
           </div>
         </div>
@@ -189,12 +238,36 @@ const SubmitRequest = () => {
             <h2 style={{ fontSize: '1.1rem', marginBottom: 16, color: 'var(--primary-blue)' }}>2. Details & Expected Outcome</h2>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
               <div>
+                <label className="form-label" style={{ fontSize: '0.95rem' }}>Department</label>
+                <select className="form-control" style={{ fontSize: '0.9rem', padding: '10px 12px' }} value={dept} onChange={(e) => setDept(e.target.value)}>
+                  <option>Operations</option>
+                  <option>Finance</option>
+                  <option>HR</option>
+                  <option>IT</option>
+                  <option>Marketing</option>
+                  <option>Design</option>
+                </select>
+              </div>
+              <div>
+                <label className="form-label" style={{ fontSize: '0.95rem' }}>Priority</label>
+                <select className="form-control" style={{ fontSize: '0.9rem', padding: '10px 12px' }} value={priority} onChange={(e) => setPriority(e.target.value)}>
+                  <option>Low</option>
+                  <option>Medium</option>
+                  <option>High</option>
+                  <option>Critical</option>
+                </select>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
+              <div>
                 <label className="form-label" style={{ fontSize: '0.95rem' }}>Frequency</label>
-                <select className="form-control" style={{ fontSize: '0.9rem', padding: '10px 12px' }} onChange={(e) => setSelectedFreq(e.target.value)}>
-                  <option value="" disabled>Select...</option>
-                  <option>Daily</option>
+                <select className="form-control" style={{ fontSize: '0.9rem', padding: '10px 12px' }} value={selectedFreq} onChange={(e) => setSelectedFreq(e.target.value)}>
+                  <option value="">Select...</option>
+                  <option value="Daily">Daily</option>
                   <option value="Weekly">Weekly</option>
-                  <option>Monthly</option>
+                  <option value="Monthly">Monthly</option>
+                  <option value="Ad-hoc">Ad-hoc</option>
                 </select>
               </div>
               <div>
@@ -236,16 +309,32 @@ const SubmitRequest = () => {
 
             <div className="form-group" style={{ marginBottom: 16 }}>
               <label className="form-label" style={{ fontSize: '0.95rem' }}>Ideal Solution</label>
-              <input type="text" className="form-control" style={{ fontSize: '0.9rem', padding: '10px 12px' }} placeholder="e.g. Automated Dashboard" />
+              <input type="text" className="form-control" style={{ fontSize: '0.9rem', padding: '10px 12px' }} placeholder="e.g. Automated Dashboard" value={idealSolution} onChange={(e) => setIdealSolution(e.target.value)} />
             </div>
             <div className="form-group" style={{ marginBottom: 16 }}>
               <label className="form-label" style={{ fontSize: '0.95rem', marginBottom: 8 }}>Expected Benefits</label>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {['Save Time', 'Reduce Errors', 'Better Reporting'].map(benefit => (
-                  <span key={benefit} style={{ padding: '6px 12px', border: '1px solid var(--border-color)', borderRadius: '20px', fontSize: '0.8rem', cursor: 'pointer', backgroundColor: 'var(--bg-color)' }}>
-                    {benefit}
-                  </span>
-                ))}
+                {['Save Time', 'Reduce Errors', 'Better Reporting'].map(benefit => {
+                  const selected = selectedBenefits.includes(benefit);
+                  return (
+                    <span
+                      key={benefit}
+                      onClick={() => toggleBenefit(benefit)}
+                      style={{
+                        padding: '6px 12px',
+                        border: `1px solid ${selected ? 'var(--primary-blue)' : 'var(--border-color)'}`,
+                        borderRadius: '20px',
+                        fontSize: '0.8rem',
+                        cursor: 'pointer',
+                        backgroundColor: selected ? 'rgba(0,51,141,0.1)' : 'var(--bg-color)',
+                        color: selected ? 'var(--primary-blue)' : 'inherit',
+                        fontWeight: selected ? 600 : 400
+                      }}
+                    >
+                      {benefit}
+                    </span>
+                  );
+                })}
               </div>
             </div>
             <div className="form-group" style={{ marginBottom: 0 }}>
@@ -318,6 +407,16 @@ const SubmitRequest = () => {
         </div>
 
       </div>
+      {toastMsg && (
+        <div style={{
+          position: 'fixed', bottom: 28, right: 28, zIndex: 2000,
+          backgroundColor: 'var(--success-green)', color: 'white',
+          padding: '12px 22px', borderRadius: 'var(--radius-lg)',
+          boxShadow: 'var(--shadow-lg)', fontWeight: 600
+        }}>
+          ✅ {toastMsg}
+        </div>
+      )}
       <style>{`
         .spin-animation { animation: spin 2s linear infinite; }
         @keyframes spin { 100% { transform: rotate(360deg); } }

@@ -1,0 +1,11 @@
+@AutomationHub.Api_HostAddress = http://localhost:5127
+
+GET {{AutomationHub.Api_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{AutomationHub.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Trophy, Award, Star, Info, User, ThumbsUp, MessageCircle, Sparkles, Search, Zap, AlertCircle, X } from 'lucide-react';
 import { useRole } from '../context/RoleContext';
+import { api } from '../api/client';
 
 const Home = () => {
-  const { currentRole, ROLES } = useRole();
+  const { currentRole, currentUserName, ROLES } = useRole();
   const [showIdeaModal, setShowIdeaModal] = useState(false);
   const [newIdeaTitle, setNewIdeaTitle] = useState('');
   const [newIdeaDesc, setNewIdeaDesc] = useState('');
@@ -14,16 +15,13 @@ const Home = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 3;
 
-  // Idea Board - Simple Community-First Approach
-  // Ideas are visible to ALL immediately. Manager gets email. Community votes = social pressure.
-  const [ideas, setIdeas] = useState([
-    { id: 1, title: 'AI Chatbot for IT Helpdesk',   desc: 'A Copilot bot in Teams that answers basic IT questions and resets passwords automatically.', author: 'Vikram',      votes: 45, comments: 12, tag: 'AI/ML', approved: true,  approvedAt: '14 Jul 2026, 10:30 AM', deployed: false, pts: 60 },
-    { id: 2, title: 'Expense Claim OCR',             desc: 'Scan receipts and automatically fill the expense SharePoint list using AI Builder.',          author: 'Sukhvinder', votes: 32, comments: 8,  tag: 'OCR',   approved: true,  approvedAt: '10 Jun 2026, 09:15 AM', deployed: true,  pts: 110 },
-    { id: 3, title: 'Automated Birthday Greetings', desc: 'Power Automate flow to send personalized emails on employee birthdays.',                       author: 'Yuvraj',      votes: 15, comments: 4,  tag: 'Flow',  approved: false, approvedAt: null,                  deployed: false, pts: 10 },
-    { id: 4, title: 'Auto Leave Approval Workflow', desc: 'Automate leave request approvals via Power Automate with manager notification emails.',        author: 'Kiran',       votes: 10, comments: 3,  tag: 'Flow',  approved: false, approvedAt: null,                  deployed: false, pts: 10 },
-    { id: 5, title: 'Invoice Processing Bot',       desc: 'Read invoices from email and upload data to ERP system.',                                      author: 'Vikram',      votes: 22, comments: 5,  tag: 'RPA',   approved: true,  approvedAt: '12 Jul 2026, 04:20 PM', deployed: false, pts: 60 },
-    { id: 6, title: 'New Hire Onboarding App',      desc: 'PowerApp for new hires to request equipment and access.',                                      author: 'Shantanu',    votes: 8,  comments: 1,  tag: 'App',   approved: false, approvedAt: null,                  deployed: false, pts: 10 },
-  ]);
+  const [ideas, setIdeas] = useState([]);
+  const [leaders, setLeaders] = useState([]);
+
+  useEffect(() => {
+    api.getIdeas().then(setIdeas).catch(console.error);
+    api.getLeaderboard().then(data => setLeaders(data.slice(0, 5))).catch(console.error);
+  }, []);
 
   // Tabs: All | Trending | Manager Approved | Deployed
   const tabs = ['All', 'Trending', 'Manager Approved', 'Deployed'];
@@ -42,57 +40,61 @@ const Home = () => {
     return 0;
   };
 
-  const handleVote = (id) => {
-    setIdeas(prev => prev.map(i => i.id === id ? { ...i, votes: i.votes + 1 } : i));
+  const handleVote = async (id) => {
+    try {
+      const updated = await api.voteIdea(id);
+      setIdeas(prev => prev.map(i => i.id === id ? updated : i));
+    } catch (err) {
+      console.error(err);
+    }
   };
 
-  const handleApprove = (id) => {
-    const now = new Date();
-    const formatted = now.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    setIdeas(prev => prev.map(i => i.id === id ? { ...i, approved: true, approvedAt: formatted, pts: i.pts + 50 } : i));
+  const handleApprove = async (id) => {
+    try {
+      const updated = await api.approveIdea(id);
+      setIdeas(prev => prev.map(i => i.id === id ? updated : i));
+      api.getLeaderboard().then(data => setLeaders(data.slice(0, 5))).catch(console.error);
+    } catch (err) {
+      console.error(err);
+    }
   };
 
-  const handlePostIdea = () => {
-    const newIdea = {
-      id: Date.now(),
-      title: newIdeaTitle,
-      desc: newIdeaDesc,
-      author: 'You',
-      votes: 0,
-      comments: 0,
-      tag: 'New',
-      approved: false,
-      approvedAt: null,
-      deployed: false,
-      pts: 10, // +10 for sharing
-    };
-    setIdeas(prev => [newIdea, ...prev]);
-    setShowIdeaModal(false);
-    setNewIdeaTitle('');
-    setNewIdeaDesc('');
-    setShowSuccessToast(true);
-    setTimeout(() => setShowSuccessToast(false), 4000);
+  const handlePostIdea = async () => {
+    if (!newIdeaTitle.trim()) return;
+    try {
+      const created = await api.createIdea({
+        title: newIdeaTitle,
+        desc: newIdeaDesc,
+        author: currentUserName,
+        tag: 'New',
+      });
+      setIdeas(prev => [created, ...prev]);
+      setShowIdeaModal(false);
+      setNewIdeaTitle('');
+      setNewIdeaDesc('');
+      setShowSuccessToast(true);
+      setTimeout(() => setShowSuccessToast(false), 4000);
+      api.getLeaderboard().then(data => setLeaders(data.slice(0, 5))).catch(console.error);
+    } catch (err) {
+      console.error(err);
+    }
   };
-
-  // Leaders data
-  const leaders = [
-    { rank: 1, name: 'Vikram',      points: 4500, apps: 12, flows: 34, hrsSaved: 850, title: 'Flow Expert' },
-    { rank: 2, name: 'Yuvraj',      points: 3800, apps: 8,  flows: 22, hrsSaved: 620, title: 'Flow Expert' },
-    { rank: 3, name: 'Shantanu',    points: 3200, apps: 5,  flows: 40, hrsSaved: 590, title: 'Flow Expert' },
-    { rank: 4, name: 'Sukhvinder', points: 2900, apps: 6,  flows: 15, hrsSaved: 480, title: 'Rising Star' },
-    { rank: 5, name: 'Kiran',       points: 1400, apps: 2,  flows: 10, hrsSaved: 210, title: 'Rising Star' },
-  ];
 
   useEffect(() => {
-    const text = newIdeaTitle.toLowerCase();
-    if (text.includes('chatbot') || text.includes('helpdesk')) {
-      setDuplicateWarning('AI Chatbot for IT Helpdesk');
-    } else if (text.includes('expense') || text.includes('receipt')) {
-      setDuplicateWarning('Expense Claim OCR');
-    } else {
+    const text = newIdeaTitle.toLowerCase().trim();
+    if (!text) {
       setDuplicateWarning(null);
+      return;
     }
-  }, [newIdeaTitle]);
+    const match = ideas.find(i =>
+      i.title.toLowerCase().includes(text) ||
+      (text.includes('chatbot') && i.title.toLowerCase().includes('chatbot')) ||
+      (text.includes('helpdesk') && i.title.toLowerCase().includes('helpdesk')) ||
+      (text.includes('expense') && i.title.toLowerCase().includes('expense')) ||
+      (text.includes('receipt') && i.title.toLowerCase().includes('expense'))
+    );
+    setDuplicateWarning(match ? match.title : null);
+  }, [newIdeaTitle, ideas]);
 
   return (
     <div style={{ position: 'relative', height: '100%', animation: 'fadeIn 0.5s ease-out' }}>

@@ -1,29 +1,33 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Search, Filter, Eye, X, Sparkles, CheckCircle, Clock } from 'lucide-react';
+import { api } from '../api/client';
+import { useRole } from '../context/RoleContext';
 
 const MyRequests = () => {
+  const { currentUserName } = useRole();
   const [selectedReq, setSelectedReq] = useState(null);
+  const [requests, setRequests] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
 
-  const requests = [
-    { 
-      id: 'REQ-021', title: 'Automated Leave Balance Email', status: 'In Progress', date: 'Oct 20, 2026', owner: 'Priya Patel',
-      desc: 'Send an automated email to all employees on the 1st of every month with their current leave balance from the HR system.',
-      aiTech: 'Power Automate', aiComp: 'Medium', aiTime: '2 Weeks',
-      progress: 60, deadline: 'Nov 10, 2026'
-    },
-    { 
-      id: 'REQ-019', title: 'Data Extraction from PDF', status: 'Completed', date: 'Oct 15, 2026', owner: 'Rahul Sharma',
-      desc: 'Extract invoice numbers and amounts from vendor PDFs and save them to a SharePoint list.',
-      aiTech: 'Power Automate + AI Builder', aiComp: 'High', aiTime: '4 Weeks',
-      progress: 100, deadline: 'Nov 01, 2026'
-    },
-    { 
-      id: 'REQ-011', title: 'Weekly Meeting Minutes Bot', status: 'Pending Review', date: 'Oct 02, 2026', owner: 'Unassigned',
-      desc: 'A bot in Teams that summarizes the weekly team meeting notes and emails them.',
-      aiTech: 'Teams Bot + Power Automate', aiComp: 'Medium', aiTime: '3 Weeks',
-      progress: 0, deadline: 'TBD'
-    },
-  ];
+  useEffect(() => {
+    api.getRequests({ submittedBy: currentUserName })
+      .then(data => {
+        setRequests(data.map(r => ({
+          ...r,
+          owner: r.pickedBy || 'Unassigned',
+          aiTime: r.aiTime,
+          statusLabel: r.status === 'done' ? 'Completed' : (r.status === 'open' ? 'Pending Review' : 'In Progress')
+        })));
+      })
+      .catch(console.error);
+  }, [currentUserName]);
+
+  const filteredRequests = requests.filter(r => {
+    if (statusFilter !== 'All' && r.statusLabel !== statusFilter) return false;
+    if (searchQuery.trim() && !r.title.toLowerCase().includes(searchQuery.toLowerCase()) && !r.id.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+    return true;
+  });
 
   return (
     <div style={{ position: 'relative', height: '100%' }}>
@@ -35,9 +39,19 @@ const MyRequests = () => {
         <div style={{ display: 'flex', gap: 12 }}>
           <div className="search-bar" style={{ width: 250 }}>
             <Search size={16} />
-            <input type="text" placeholder="Search..." />
+            <input type="text" placeholder="Search..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
           </div>
-          <button className="btn-secondary"><Filter size={16} /> Filter</button>
+          <select
+            className="btn-secondary"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            style={{ padding: '6px 12px', cursor: 'pointer' }}
+          >
+            <option value="All">All Status</option>
+            <option value="Pending Review">Pending Review</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Completed">Completed</option>
+          </select>
         </div>
       </div>
 
@@ -54,14 +68,14 @@ const MyRequests = () => {
             </tr>
           </thead>
           <tbody>
-            {requests.map((req, idx) => (
-              <tr key={req.id} style={{ borderBottom: idx !== requests.length - 1 ? '1px solid var(--border-color)' : 'none' }}>
+            {filteredRequests.map((req, idx) => (
+              <tr key={req.id} style={{ borderBottom: idx !== filteredRequests.length - 1 ? '1px solid var(--border-color)' : 'none' }}>
                 <td style={{ padding: '16px 24px', fontWeight: 500 }}>{req.id}</td>
                 <td style={{ padding: '16px 24px' }}>{req.title}</td>
                 <td style={{ padding: '16px 24px', color: 'var(--text-muted)' }}>{req.date}</td>
                 <td style={{ padding: '16px 24px' }}>
-                  <span className={`badge ${req.status === 'Completed' ? 'badge-success' : req.status === 'In Progress' ? 'badge-info' : 'badge-warning'}`}>
-                    {req.status}
+                  <span className={`badge ${req.statusLabel === 'Completed' ? 'badge-success' : req.statusLabel === 'In Progress' ? 'badge-info' : 'badge-warning'}`}>
+                    {req.statusLabel}
                   </span>
                 </td>
                 <td style={{ padding: '16px 24px' }}>{req.owner}</td>
@@ -102,21 +116,21 @@ const MyRequests = () => {
             <div style={{ padding: '24px', overflowY: 'auto', maxHeight: '60vh' }}>
               
               <div style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
-                <span className={`badge ${selectedReq.status === 'Completed' ? 'badge-success' : selectedReq.status === 'In Progress' ? 'badge-info' : 'badge-warning'}`}>
-                  {selectedReq.status === 'Completed' ? <CheckCircle size={14} style={{marginRight: 4}}/> : <Clock size={14} style={{marginRight: 4}}/>}
-                  Status: {selectedReq.status}
+                <span className={`badge ${selectedReq.statusLabel === 'Completed' ? 'badge-success' : selectedReq.statusLabel === 'In Progress' ? 'badge-info' : 'badge-warning'}`}>
+                  {selectedReq.statusLabel === 'Completed' ? <CheckCircle size={14} style={{marginRight: 4}}/> : <Clock size={14} style={{marginRight: 4}}/>}
+                  Status: {selectedReq.statusLabel}
                 </span>
                 <span className="badge badge-info">Owner: {selectedReq.owner}</span>
               </div>
 
-              {selectedReq.status !== 'Pending Review' && (
+              {selectedReq.statusLabel !== 'Pending Review' && (
                 <div style={{ marginBottom: 24, padding: 16, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: 8 }}>
                     <span style={{ fontWeight: 600 }}>Development Progress: {selectedReq.progress}%</span>
                     <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>Target: {selectedReq.deadline}</span>
                   </div>
                   <div style={{ height: 8, backgroundColor: 'var(--bg-color)', borderRadius: 4, overflow: 'hidden' }}>
-                    <div style={{ width: `${selectedReq.progress}%`, height: '100%', backgroundColor: selectedReq.status === 'Completed' ? 'var(--success-green)' : 'var(--primary-blue)', borderRadius: 4 }}></div>
+                    <div style={{ width: `${selectedReq.progress}%`, height: '100%', backgroundColor: selectedReq.statusLabel === 'Completed' ? 'var(--success-green)' : 'var(--primary-blue)', borderRadius: 4 }}></div>
                   </div>
                 </div>
               )}

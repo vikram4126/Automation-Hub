@@ -1,71 +1,62 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
 } from 'recharts';
 import { Clock, CheckCircle, AlertCircle, Zap, Users, TrendingUp, Trophy } from 'lucide-react';
 import { useRole } from '../context/RoleContext';
+import { api } from '../api/client';
 
 const Dashboard = () => {
-  const { currentRole, ROLES } = useRole();
+  const { currentRole, currentUserName, ROLES } = useRole();
+  const [dashboard, setDashboard] = useState(null);
 
-  const handleExport = () => {
-    const csvContent = "Project Name,Department,Developer,Technology,Hours Saved (Annual)\nEmail Attachment Extraction,Finance,Vikram,Power Automate,540\nHR Onboarding Portal,HR,Shantanu,React,420\nMonthly Server Health Check,IT,Yuvraj,Cloud Code,120";
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', 'Leadership_Overview_Report.csv');
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  useEffect(() => {
+    api.getDashboard(currentUserName).then(setDashboard).catch(console.error);
+  }, [currentUserName]);
+
+  const handleExport = async () => {
+    try {
+      const report = await api.getReports();
+      const rows = (report?.tableData || []).map(r => `${r.project},${r.dept},${r.dev},${r.tech},${r.hours}`);
+      const csvContent = ["Project Name,Department,Developer,Technology,Hours Saved (Annual)", ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', 'Leadership_Overview_Report.csv');
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err) {
+      console.error(err);
+    }
   };
 
-  const executiveData = [
-    { name: 'Oct', requests: 28, completed: 18, roi: 320 },
-    { name: 'Nov', requests: 35, completed: 24, roi: 480 },
-    { name: 'Dec', requests: 22, completed: 19, roi: 390 },
-    { name: 'Jan', requests: 45, completed: 30, roi: 600 },
-    { name: 'Feb', requests: 52, completed: 38, roi: 780 },
-    { name: 'Mar', requests: 61, completed: 47, roi: 1050 },
-    { name: 'Apr', requests: 70, completed: 55, roi: 1200 },
-    { name: 'May', requests: 78, completed: 63, roi: 1450 },
-    { name: 'Jun', requests: 85, completed: 72, roi: 1800 },
-  ];
-
-  const deptData = [
-    { name: 'Finance', value: 4500 },
-    { name: 'IT/Ops', value: 3200 },
-    { name: 'HR', value: 2800 },
-    { name: 'Marketing', value: 1950 }
-  ];
-  const COLORS = ['#00338d', '#00b8f5', '#7213ea', '#fd349c']; // KPMG Brand Colors
-
-  const recentActivity = [
-    { id: 1, title: 'Microsite Builder with React', status: 'Completed', time: '2 hours ago', user: 'Vikram' },
-    { id: 2, title: 'Banner Creator with React', status: 'Completed', time: '5 hours ago', user: 'Shantanu' },
-    { id: 3, title: 'QC Automate with Cloud Code', status: 'In Progress', time: '1 day ago', user: 'Yuvraj' },
-    { id: 4, title: 'Leave Request System', status: 'Submitted', time: '2 days ago', user: 'Kiran' },
-  ];
+  const executiveData = dashboard?.executiveData || [];
+  const deptData = dashboard?.deptData || [];
+  const COLORS = ['#00338d', '#00b8f5', '#7213ea', '#fd349c', '#00b894', '#f39c12']; // KPMG Brand Colors
+  const recentActivity = dashboard?.recentActivity || [];
+  const myStats = dashboard?.myStats || { openRequests: 0, inDevelopment: 0, ideasSubmitted: 0, approvedIdeas: 0, hoursSaved: 45, points: 450, badge: 'Innovator' };
 
   const renderExecutiveView = () => (
     <>
       <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
         <div className="card kpi-card">
           <div className="kpi-title">Total Hours Saved (YTD)</div>
-          <div className="kpi-value">12,450</div>
+          <div className="kpi-value">{(dashboard?.totalHoursSaved ?? 0).toLocaleString()}</div>
           <div className="kpi-trend up"><TrendingUp size={14}/> ↑ 15% vs FY Last Year</div>
         </div>
         <div className="card kpi-card">
           <div className="kpi-title">Est. Financial Value</div>
-          <div className="kpi-value" style={{ color: 'var(--success-green)' }}>$498K</div>
+          <div className="kpi-value" style={{ color: 'var(--success-green)' }}>${dashboard?.estFinancialValue ?? 0}K</div>
           <div className="kpi-trend">Calculated at $40/hr average</div>
         </div>
         <div className="card kpi-card">
           <div className="kpi-title">Active Projects</div>
-          <div className="kpi-value">34</div>
-          <div className="kpi-trend up">Across 6 Departments (Oct–Jun)</div>
+          <div className="kpi-value">{dashboard?.activeProjects ?? 0}</div>
+          <div className="kpi-trend up">Across {dashboard?.deptCount ?? 0} Departments (Oct–Jun)</div>
         </div>
         <div className="card kpi-card">
           <div className="kpi-title">Avg. Time to Market</div>
@@ -118,25 +109,25 @@ const Dashboard = () => {
       <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
         <div className="card kpi-card">
           <div className="kpi-title">My Open Requests</div>
-          <div className="kpi-value">2</div>
-          <div className="kpi-trend up">1 in Development</div>
+          <div className="kpi-value">{myStats.openRequests}</div>
+          <div className="kpi-trend up">{myStats.inDevelopment} in Development</div>
         </div>
         <div className="card kpi-card">
           <div className="kpi-title">Ideas Submitted</div>
-          <div className="kpi-value">5</div>
-          <div className="kpi-trend up">2 Picked Up by Team</div>
+          <div className="kpi-value">{myStats.ideasSubmitted}</div>
+          <div className="kpi-trend up">{myStats.approvedIdeas} Approved by Manager</div>
         </div>
         <div className="card kpi-card">
           <div className="kpi-title">My Time Saved</div>
-          <div className="kpi-value">45 hrs</div>
+          <div className="kpi-value">{myStats.hoursSaved} hrs</div>
           <div className="kpi-trend up">This Financial Year</div>
         </div>
         <div className="card kpi-card">
           <div className="kpi-title">My Points & Badge</div>
           <div className="kpi-value" style={{ color: '#F1C40F', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Trophy size={28} /> 450 pts
+            <Trophy size={28} /> {myStats.points} pts
           </div>
-          <div className="kpi-trend up">⭐ Innovator · 550 pts to Rising Star</div>
+          <div className="kpi-trend up">⭐ {myStats.badge}</div>
         </div>
       </div>
 
@@ -191,7 +182,7 @@ const Dashboard = () => {
           {currentRole === ROLES.LEADERSHIP ? 'Executive Dashboard' : 'Automation Dashboard'}
         </h1>
         {currentRole === ROLES.LEADERSHIP && (
-          <button className="btn-primary">
+          <button className="btn-primary" onClick={handleExport}>
             <Zap size={16} /> Export Report
           </button>
         )}

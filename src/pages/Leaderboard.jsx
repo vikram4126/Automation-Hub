@@ -1,17 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Trophy, Award, Star, Info, X, Zap } from 'lucide-react';
+import { api } from '../api/client';
 
 const Leaderboard = () => {
   const [showGuide, setShowGuide] = useState(false);
-  // In the real Power App, Apps, Flows, Points and Hours Saved are calculated dynamically
-  // by Flow 2 (which updates the User_Stats list based on completed tasks & categories)
-  const leaders = [
-    { rank: 1, name: 'Vikram', points: 4500, apps: 12, flows: 34, hrsSaved: 850, title: 'Automation Hero' },
-    { rank: 2, name: 'Yuvraj', points: 3800, apps: 8, flows: 22, hrsSaved: 620, title: 'Cloud Code Master' },
-    { rank: 3, name: 'Shantanu', points: 3200, apps: 5, flows: 40, hrsSaved: 590, title: 'React Expert' },
-    { rank: 4, name: 'Sukhvinder', points: 2900, apps: 6, flows: 15, hrsSaved: 480, title: 'Vue.js Specialist' },
-    { rank: 5, name: 'Kiran', points: 2100, apps: 2, flows: 18, hrsSaved: 320, title: 'Innovator' },
-  ];
+  const [leaders, setLeaders] = useState([]);
+
+  useEffect(() => {
+    api.getLeaderboard().then(setLeaders).catch(console.error);
+  }, []);
 
   return (
     <div>
@@ -40,8 +37,8 @@ const Leaderboard = () => {
             </tr>
           </thead>
           <tbody>
-            {leaders.map((leader) => (
-              <tr key={leader.rank} style={{ borderBottom: leader.rank !== 5 ? '1px solid var(--border-color)' : 'none' }}>
+            {leaders.map((leader, idx) => (
+              <tr key={leader.rank} style={{ borderBottom: idx !== leaders.length - 1 ? '1px solid var(--border-color)' : 'none' }}>
                 <td style={{ padding: '16px 24px', fontWeight: 700, fontSize: '1.1rem', color: leader.rank === 1 ? '#F1C40F' : leader.rank === 2 ? '#BDC3C7' : leader.rank === 3 ? '#CD7F32' : 'var(--text-dark)' }}>
                   #{leader.rank}
                 </td>

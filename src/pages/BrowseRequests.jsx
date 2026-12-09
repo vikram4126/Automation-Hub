@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { MoreHorizontal, MessageSquare, Paperclip, User, X, Sparkles, Trash2, Plus, Users } from 'lucide-react';
+import { api } from '../api/client';
 
 const DEMO_CURRENT_USER = 'Vikram (Dev)'; // Simulates the logged-in developer
 
@@ -19,102 +20,64 @@ const BrowseRequests = () => {
 
   const ALL_DEVELOPERS = ['Anjali (UI)', 'Shantanu', 'Rohan (QA)', 'Yuvraj', 'Sukhvinder', 'Aditi', 'Priya (Design)', 'Kiran'];
 
-  const initialTasks = [
-    { 
-      id: 'REQ-022', title: 'Microsite Builder with React', category: 'React', priority: 'High', status: 'done', hours: 300, date: 'Oct 05',
-      team: [{ name: 'Vikram (Dev)', share: 70 }, { name: 'Anjali (UI)', share: 30 }],
-      desc: 'We need a tool to quickly generate microsites for marketing campaigns using standard templates.',
-      dept: 'Marketing', frequency: 'Monthly', timeBefore: '8 hrs', timeAfter: '30 min',
-      idealSolution: 'A web tool where we fill a form and microsite auto-generates.',
-      benefits: 'Save 7.5 hrs/month, reduce dependency on agency.',
-      attachments: 1,
-      aiTech: 'Custom React Web App', aiComp: 'Very High', aiTime: '6+ Weeks', pickedBy: 'Vikram (Dev)'
-    },
-    { 
-      id: 'REQ-023', title: 'Banner Creator with React', category: 'React', priority: 'Medium', status: 'done', hours: 150, date: 'Oct 10',
-      team: [{ name: 'Shantanu', share: 100 }],
-      desc: 'Automate the generation of standard size web banners from uploaded images and text.',
-      dept: 'Design', frequency: 'Weekly', timeBefore: '3 hrs', timeAfter: '15 min',
-      idealSolution: 'Upload image + type text → system exports all banner sizes automatically.',
-      benefits: 'Save 2.5 hrs/week, consistent brand output.',
-      attachments: 2,
-      aiTech: 'Custom React Web App', aiComp: 'Medium', aiTime: '3 Weeks', pickedBy: 'Shantanu'
-    },
-    { 
-      id: 'REQ-024', title: 'Email Generator with Vue.js', category: 'Vue.js', priority: 'High', status: 'dev', hours: 120, date: 'Oct 12',
-      team: [{ name: 'Sukhvinder', share: 60 }, { name: 'Rohan (QA)', share: 40 }],
-      desc: 'Internal tool to generate standard HTML email templates for newsletters.',
-      dept: 'Communications', frequency: 'Weekly', timeBefore: '2 hrs', timeAfter: '20 min',
-      idealSolution: 'A form-based editor that outputs ready-to-send HTML email code.',
-      benefits: 'Reduce errors, save 1.5 hrs per campaign.',
-      attachments: 0,
-      aiTech: 'Vue.js Application', aiComp: 'Medium', aiTime: '2 Weeks', pickedBy: 'Sukhvinder'
-    },
-    { 
-      id: 'REQ-025', title: 'QC Automate with Cloud Code', category: 'Cloud Code', priority: 'Critical', status: 'test', hours: 250, date: 'Oct 15',
-      team: [{ name: 'Yuvraj', share: 100 }],
-      desc: 'Automate quality control checks for our deployments using cloud scripts.',
-      dept: 'IT', frequency: 'Daily', timeBefore: '2 hrs', timeAfter: '5 min',
-      idealSolution: 'A scheduled cloud script that runs QC checks and emails a pass/fail report.',
-      benefits: 'Prevent human error, save 1.9 hrs/day across team.',
-      attachments: 1,
-      aiTech: 'Azure Functions / Cloud Code', aiComp: 'High', aiTime: '4 Weeks', pickedBy: 'Yuvraj'
-    },
-    { 
-      id: 'REQ-026', title: 'Onboarding App with PowerApp', category: 'PowerApps/Automate', priority: 'High', status: 'open', hours: 180, date: 'Oct 18',
-      team: [],
-      desc: 'I need a data entry form for employee onboarding so HR can stop using manual Excel files.',
-      dept: 'HR', frequency: 'Ad-hoc', timeBefore: '3 hrs', timeAfter: '30 min',
-      idealSolution: 'A Power Apps form that auto-fills SharePoint and emails the manager.',
-      benefits: 'Eliminate manual errors, track onboarding status in real-time.',
-      attachments: 1,
-      aiTech: 'Power Apps (Canvas App)', aiComp: 'High', aiTime: '4 Weeks',
-      isPotentialDuplicate: true, duplicateOf: 'REQ-023', pickedBy: null,
-      isApproved: false, approvedAt: null
-    },
-    { 
-      id: 'REQ-027', title: 'Leave Request System', category: 'Power Apps', priority: 'Medium', status: 'picked', hours: 80, date: 'Oct 20',
-      team: [{ name: 'Vikram (Dev)', share: 100 }],
-      desc: 'A simple app for employees to submit leave requests and managers to approve them.',
-      dept: 'HR', frequency: 'Ad-hoc', timeBefore: '1 hr', timeAfter: '5 min',
-      idealSolution: 'A mobile-friendly Power App with approval workflow.',
-      benefits: 'Paperless approvals, real-time leave balance visibility.',
-      attachments: 0,
-      aiTech: 'Power Automate + SharePoint', aiComp: 'Low', aiTime: '1 Week', pickedBy: 'Vikram (Dev)'
-    },
-    { 
-      id: 'REQ-028', title: 'Automated Excel Reports', category: 'Power Automate', priority: 'High', status: 'open', hours: 100, date: 'Oct 22',
-      team: [],
-      desc: 'We spend hours manually merging 5 different Excel files for the weekly sales report. Need this automated.',
-      dept: 'Finance', frequency: 'Weekly', timeBefore: '4 hrs', timeAfter: '0 min',
-      idealSolution: 'A Flow that auto-merges files every Monday morning and emails the report.',
-      benefits: 'Save full 4 hrs/week, zero manual errors in finance reports.',
-      attachments: 3,
-      aiTech: 'Power Automate (Cloud Flow)', aiComp: 'Low', aiTime: '1 Week', pickedBy: null,
-      isApproved: true, approvedAt: '22 Oct 2026, 11:30 AM'
-    },
-    { 
-      id: 'REQ-029', title: 'PPT Presentation Generator', category: 'Cloud Code', priority: 'Medium', status: 'picked', hours: 60, date: 'Oct 24',
-      team: [{ name: 'Rohan', share: 100 }],
-      desc: 'Need a script to automatically generate standard PowerPoint slide decks from SharePoint lists for the monthly review.',
-      dept: 'Operations', frequency: 'Monthly', timeBefore: '3 hrs', timeAfter: '10 min',
-      idealSolution: 'A Python script triggered monthly that reads SharePoint and generates PPT.',
-      benefits: 'Consistent slide format, save 3 hrs/month for all PMs.',
-      attachments: 1,
-      aiTech: 'Power Automate + Python', aiComp: 'Medium', aiTime: '2 Weeks', pickedBy: 'Rohan'
-    },
-    { 
-      id: 'REQ-030', title: 'Invoice Data Extraction', category: 'AI Builder', priority: 'Critical', status: 'test', hours: 400, date: 'Oct 25',
-      team: [{ name: 'Aditi', share: 100 }],
-      desc: 'Extract data from PDF invoices and automatically push it into our ERP system to avoid manual data entry.',
-      dept: 'Finance', frequency: 'Daily', timeBefore: '4 hrs', timeAfter: '5 min',
-      idealSolution: 'AI Builder reads PDF, extracts key fields, pushes to ERP automatically.',
-      benefits: 'Eliminate 4 hrs/day of manual data entry, near-zero errors.',
-      attachments: 2,
-      aiTech: 'Power Automate + AI Builder', aiComp: 'High', aiTime: '3 Weeks', pickedBy: 'Aditi'
-    },
-  ];
-  const [tasks, setTasks] = useState(initialTasks);
+  const [tasks, setTasks] = useState([]);
+
+  useEffect(() => {
+    api.getRequests().then(setTasks).catch(console.error);
+  }, []);
+
+  const showToast = (msg) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(''), 3000);
+  };
+
+  const replaceTask = (updatedTask) => {
+    setTasks(prev => prev.map(t => t.id === updatedTask.id ? updatedTask : t));
+    if (selectedTask?.id === updatedTask.id) setSelectedTask(updatedTask);
+  };
+
+  const handlePickTask = async (justification = null) => {
+    if (!selectedTask) return;
+    try {
+      const updated = await api.pickRequest(selectedTask.id, {
+        developerName: DEMO_CURRENT_USER,
+        dupJustification: justification,
+      });
+      replaceTask(updated);
+      showToast(justification ? 'Task picked! Justification saved.' : `${selectedTask.id} picked!`);
+      setSelectedTask(null);
+      setShowPickAnyway(false);
+      setDupJustification('');
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleCloseDuplicate = async () => {
+    if (!selectedTask) return;
+    try {
+      const updated = await api.closeDuplicate(selectedTask.id);
+      replaceTask(updated);
+      showToast(`${selectedTask.id} closed as duplicate.`);
+      setSelectedTask(null);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleRedirectExisting = async () => {
+    if (!selectedTask || !existingTeamDetails.trim()) return;
+    try {
+      const updated = await api.redirectRequest(selectedTask.id, { redirectDetails: existingTeamDetails });
+      replaceTask(updated);
+      showToast('Request redirected to existing team.');
+      setSelectedTask(null);
+      setShowFlagExisting(false);
+      setExistingTeamDetails('');
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   const filteredTasks = tasks.filter(t => {
     // 1. My Board Filter
@@ -140,47 +103,29 @@ const BrowseRequests = () => {
   const usedShares = (task) => task.team.reduce((sum, m) => sum + Number(m.share), 0);
   const remainingShare = (task) => 100 - usedShares(task);
 
-  const handleAddTeammate = () => {
-    if (!newMate.name || !newMate.share) return;
+  const handleAddTeammate = async () => {
+    if (!newMate.name || !newMate.share || !selectedTask) return;
     const shareNum = Number(newMate.share);
     if (shareNum <= 0 || shareNum >= 100) return;
-    
-    // Auto-deduct from Lead's share
-    const updated = tasks.map(t => {
-      if (t.id !== selectedTask.id) return t;
-      const newTeam = t.team.map(m => 
-        m.name === t.pickedBy 
-          ? { ...m, share: Math.max(1, m.share - shareNum) } // Lead's share reduces, min 1%
-          : m
-      );
-      return { ...t, team: [...newTeam, { name: newMate.name, share: shareNum }] };
-    });
-    const updatedTask = updated.find(t => t.id === selectedTask.id);
-    setTasks(updated);
-    setSelectedTask(updatedTask);
-    setNewMate({ name: '', share: '' });
-    setShowAddTeammate(false);
+
+    try {
+      const updatedTask = await api.addTeammate(selectedTask.id, { name: newMate.name, share: shareNum });
+      replaceTask(updatedTask);
+      setNewMate({ name: '', share: '' });
+      setShowAddTeammate(false);
+    } catch (err) {
+      console.error(err);
+    }
   };
 
-  const handleRemoveTeammate = (memberName) => {
-    if (memberName === selectedTask.pickedBy) return; // Can't remove the primary picker
-    
-    // Find removed member's share to return it to Lead
-    const removedShare = selectedTask.team.find(m => m.name === memberName)?.share || 0;
-    
-    const updated = tasks.map(t => {
-      if (t.id !== selectedTask.id) return t;
-      const newTeam = t.team
-        .filter(m => m.name !== memberName) // Remove the member
-        .map(m => m.name === t.pickedBy
-          ? { ...m, share: m.share + removedShare } // Return their % to Lead
-          : m
-        );
-      return { ...t, team: newTeam };
-    });
-    const updatedTask = updated.find(t => t.id === selectedTask.id);
-    setTasks(updated);
-    setSelectedTask(updatedTask);
+  const handleRemoveTeammate = async (memberName) => {
+    if (!selectedTask || memberName === selectedTask.pickedBy) return;
+    try {
+      const updatedTask = await api.removeTeammate(selectedTask.id, memberName);
+      replaceTask(updatedTask);
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   const getPriorityColor = (priority) => {
@@ -594,7 +539,7 @@ const BrowseRequests = () => {
                         backgroundColor: '#E74C3C', color: '#fff', border: 'none', borderRadius: 'var(--radius-sm)', 
                         padding: '7px 16px', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 
                       }} 
-                      onClick={() => setSelectedTask(null)}
+                      onClick={handleCloseDuplicate}
                     >
                       <X size={14} /> Close as Duplicate
                     </button>
@@ -604,13 +549,7 @@ const BrowseRequests = () => {
                 {selectedTask.status === 'open' && selectedTask.isPotentialDuplicate && showPickAnyway && (
                   <button
                     disabled={!dupJustification.trim()}
-                    onClick={() => { 
-                      setToastMessage('Task picked! Justification saved.');
-                      setTimeout(() => setToastMessage(''), 3000);
-                      setSelectedTask(null); 
-                      setShowPickAnyway(false); 
-                      setDupJustification(''); 
-                    }}
+                    onClick={() => handlePickTask(dupJustification)}
                     className="btn-primary"
                     style={{ fontSize: '0.82rem', opacity: dupJustification.trim() ? 1 : 0.5 }}
                   >
@@ -624,13 +563,7 @@ const BrowseRequests = () => {
                   ) : showFlagExisting ? (
                     <button
                       disabled={!existingTeamDetails.trim()}
-                      onClick={() => { 
-                        setToastMessage('Request redirected to existing team.');
-                        setTimeout(() => setToastMessage(''), 3000);
-                        setSelectedTask(null); 
-                        setShowFlagExisting(false); 
-                        setExistingTeamDetails(''); 
-                      }}
+                      onClick={handleRedirectExisting}
                       className="btn-primary"
                       style={{ fontSize: '0.82rem', opacity: existingTeamDetails.trim() ? 1 : 0.5, backgroundColor: '#D68910', borderColor: '#D68910' }}
                     >
@@ -647,7 +580,7 @@ const BrowseRequests = () => {
                       >
                         Redirect / Already Exists
                       </button>
-                      <button className="btn-primary" onClick={() => setSelectedTask(null)}>Pick This Task</button>
+                      <button className="btn-primary" onClick={() => handlePickTask(null)}>Pick This Task</button>
                     </>
                   )
                 )}

@@ -1,35 +1,19 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
+import { api } from '../api/client';
 
 const Reports = () => {
-  const data = [
-    { name: 'Finance', value: 40 },
-    { name: 'HR', value: 30 },
-    { name: 'IT', value: 20 },
-    { name: 'Operations', value: 10 },
-  ];
-  const COLORS = ['var(--primary-blue)', 'var(--secondary-blue)', 'var(--success-green)', 'var(--accent-purple)'];
+  const [reportData, setReportData] = useState(null);
 
-  const monthlyData = [
-    { name: 'Oct', requests: 28, timeSaved: 320 },
-    { name: 'Nov', requests: 35, timeSaved: 480 },
-    { name: 'Dec', requests: 22, timeSaved: 390 },
-    { name: 'Jan', requests: 45, timeSaved: 600 },
-    { name: 'Feb', requests: 52, timeSaved: 780 },
-    { name: 'Mar', requests: 61, timeSaved: 1050 },
-    { name: 'Apr', requests: 70, timeSaved: 1200 },
-    { name: 'May', requests: 78, timeSaved: 1450 },
-    { name: 'Jun', requests: 85, timeSaved: 1800 },
-    { name: 'Jul', requests: 0, timeSaved: 0 },
-    { name: 'Aug', requests: 0, timeSaved: 0 },
-    { name: 'Sep', requests: 0, timeSaved: 0 },
-  ];
+  useEffect(() => {
+    api.getReports().then(setReportData).catch(console.error);
+  }, []);
 
-  const tableData = [
-    { project: 'Email Attachment Extraction', dept: 'Finance', dev: 'Vikram', tech: 'Power Automate', hours: 540 },
-    { project: 'HR Onboarding Portal', dept: 'HR', dev: 'Shantanu', tech: 'React', hours: 420 },
-    { project: 'Monthly Server Health Check', dept: 'IT', dev: 'Yuvraj', tech: 'Cloud Code', hours: 120 }
-  ];
+  const data = reportData?.deptBreakdown || [];
+  const COLORS = ['var(--primary-blue)', 'var(--secondary-blue)', 'var(--success-green)', 'var(--accent-purple)', '#f39c12', '#e74c3c'];
+  const monthlyData = reportData?.monthlyData || [];
+  const tableData = reportData?.tableData || [];
+  const techData = reportData?.techBreakdown || [];
 
   const handleExport = () => {
     // 1. Create CSV content
@@ -77,10 +61,10 @@ const Reports = () => {
               </PieChart>
             </ResponsiveContainer>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 16, marginTop: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 16, marginTop: 16, flexWrap: 'wrap' }}>
             {data.map((entry, index) => (
               <div key={entry.name} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem' }}>
-                <div style={{ width: 12, height: 12, backgroundColor: COLORS[index], borderRadius: 2 }}></div>
+                <div style={{ width: 12, height: 12, backgroundColor: COLORS[index % COLORS.length], borderRadius: 2 }}></div>
                 {entry.name}
               </div>
             ))}
@@ -90,33 +74,17 @@ const Reports = () => {
         <div className="card">
           <h3 style={{ fontSize: '1.1rem', marginBottom: 24 }}>Top Technologies Used</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', marginBottom: 8 }}>
-                <span>Power Automate</span>
-                <span style={{ fontWeight: 600 }}>55%</span>
+            {techData.map((tech, idx) => (
+              <div key={tech.name}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', marginBottom: 8 }}>
+                  <span>{tech.name}</span>
+                  <span style={{ fontWeight: 600 }}>{tech.percent}%</span>
+                </div>
+                <div style={{ height: 8, backgroundColor: 'var(--border-color)', borderRadius: 4 }}>
+                  <div style={{ width: `${tech.percent}%`, height: '100%', backgroundColor: COLORS[idx % COLORS.length], borderRadius: 4 }}></div>
+                </div>
               </div>
-              <div style={{ height: 8, backgroundColor: 'var(--border-color)', borderRadius: 4 }}>
-                <div style={{ width: '55%', height: '100%', backgroundColor: 'var(--primary-blue)', borderRadius: 4 }}></div>
-              </div>
-            </div>
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', marginBottom: 8 }}>
-                <span>Power Apps</span>
-                <span style={{ fontWeight: 600 }}>30%</span>
-              </div>
-              <div style={{ height: 8, backgroundColor: 'var(--border-color)', borderRadius: 4 }}>
-                <div style={{ width: '30%', height: '100%', backgroundColor: 'var(--secondary-blue)', borderRadius: 4 }}></div>
-              </div>
-            </div>
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', marginBottom: 8 }}>
-                <span>Power BI</span>
-                <span style={{ fontWeight: 600 }}>15%</span>
-              </div>
-              <div style={{ height: 8, backgroundColor: 'var(--border-color)', borderRadius: 4 }}>
-                <div style={{ width: '15%', height: '100%', backgroundColor: 'var(--success-green)', borderRadius: 4 }}></div>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </div>
@@ -163,27 +131,15 @@ const Reports = () => {
             </tr>
           </thead>
           <tbody>
-            <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
-              <td style={{ padding: '12px 24px', fontWeight: 500 }}>Email Attachment Extraction</td>
-              <td style={{ padding: '12px 24px' }}>Finance</td>
-              <td style={{ padding: '12px 24px' }}>Vikram</td>
-              <td style={{ padding: '12px 24px' }}><span className="badge badge-info">Power Automate</span></td>
-              <td style={{ padding: '12px 24px', textAlign: 'right', fontWeight: 600, color: 'var(--success-green)' }}>540 hrs</td>
-            </tr>
-            <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
-              <td style={{ padding: '12px 24px', fontWeight: 500 }}>HR Onboarding Portal</td>
-              <td style={{ padding: '12px 24px' }}>HR</td>
-              <td style={{ padding: '12px 24px' }}>Shantanu</td>
-              <td style={{ padding: '12px 24px' }}><span className="badge badge-info" style={{ backgroundColor: 'rgba(114, 19, 234, 0.1)', color: 'var(--accent-purple)' }}>React</span></td>
-              <td style={{ padding: '12px 24px', textAlign: 'right', fontWeight: 600, color: 'var(--success-green)' }}>420 hrs</td>
-            </tr>
-            <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
-              <td style={{ padding: '12px 24px', fontWeight: 500 }}>Monthly Server Health Check</td>
-              <td style={{ padding: '12px 24px' }}>IT</td>
-              <td style={{ padding: '12px 24px' }}>Yuvraj</td>
-              <td style={{ padding: '12px 24px' }}><span className="badge badge-info">Cloud Code</span></td>
-              <td style={{ padding: '12px 24px', textAlign: 'right', fontWeight: 600, color: 'var(--success-green)' }}>120 hrs</td>
-            </tr>
+            {tableData.map((row, idx) => (
+              <tr key={`${row.project}-${idx}`} style={{ borderBottom: idx !== tableData.length - 1 ? '1px solid var(--border-color)' : 'none' }}>
+                <td style={{ padding: '12px 24px', fontWeight: 500 }}>{row.project}</td>
+                <td style={{ padding: '12px 24px' }}>{row.dept}</td>
+                <td style={{ padding: '12px 24px' }}>{row.dev}</td>
+                <td style={{ padding: '12px 24px' }}><span className="badge badge-info">{row.tech}</span></td>
+                <td style={{ padding: '12px 24px', textAlign: 'right', fontWeight: 600, color: 'var(--success-green)' }}>{row.hours} hrs</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

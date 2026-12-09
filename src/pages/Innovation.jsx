@@ -1,35 +1,82 @@
 import React, { useState, useEffect } from 'react';
 import { ThumbsUp, MessageCircle, User, X, Sparkles, Search, AlertCircle } from 'lucide-react';
+import { api } from '../api/client';
+import { useRole } from '../context/RoleContext';
 
 const Innovation = () => {
+  const { currentUserName } = useRole();
   const [showIdeaModal, setShowIdeaModal] = useState(false);
   const [newIdeaTitle, setNewIdeaTitle] = useState('');
+  const [newIdeaDesc, setNewIdeaDesc] = useState('');
   const [duplicateWarning, setDuplicateWarning] = useState(null);
   const [selectedIdea, setSelectedIdea] = useState(null);
-  const [newComment, setNewComment] = useState('');
-
-  const ideas = [
-    { id: 1, title: 'AI Chatbot for IT Helpdesk', desc: 'A Copilot bot in Teams that answers basic IT questions and resets passwords automatically.', author: 'Vikram', votes: 45, comments: 12 },
-    { id: 2, title: 'Expense Claim OCR', desc: 'Scan receipts and automatically fill the expense SharePoint list using AI Builder.', author: 'Sukhvinder', votes: 32, comments: 8 },
-    { id: 3, title: 'Automated Birthday Greetings', desc: 'Power Automate flow to send personalized emails on employee birthdays.', author: 'Yuvraj', votes: 15, comments: 2 },
-  ];
+  const [commentInput, setCommentInput] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [ideas, setIdeas] = useState([]);
 
   useEffect(() => {
-    const text = newIdeaTitle.toLowerCase();
-    if (text.includes('chatbot') || text.includes('helpdesk')) {
-      setDuplicateWarning('AI Chatbot for IT Helpdesk');
-    } else if (text.includes('expense') || text.includes('receipt')) {
-      setDuplicateWarning('Expense Claim OCR');
-    } else {
-      setDuplicateWarning(null);
-    }
-  }, [newIdeaTitle]);
+    api.getIdeas().then(setIdeas).catch(console.error);
+  }, []);
 
-  const handlePostIdea = () => {
-    // Dummy action
-    setShowIdeaModal(false);
-    setNewIdeaTitle('');
+  useEffect(() => {
+    const text = newIdeaTitle.toLowerCase().trim();
+    if (!text) {
+      setDuplicateWarning(null);
+      return;
+    }
+    const match = ideas.find(i => i.title.toLowerCase().includes(text));
+    setDuplicateWarning(match ? match.title : null);
+  }, [newIdeaTitle, ideas]);
+
+  const handlePostIdea = async () => {
+    if (!newIdeaTitle.trim()) return;
+    try {
+      const created = await api.createIdea({
+        title: newIdeaTitle,
+        desc: newIdeaDesc,
+        author: currentUserName,
+        tag: 'New',
+      });
+      setIdeas(prev => [created, ...prev]);
+      setShowIdeaModal(false);
+      setNewIdeaTitle('');
+      setNewIdeaDesc('');
+    } catch (err) {
+      console.error(err);
+    }
   };
+
+  const handleVote = async (e, id) => {
+    e.stopPropagation();
+    try {
+      const updated = await api.voteIdea(id);
+      setIdeas(prev => prev.map(i => i.id === id ? updated : i));
+      if (selectedIdea?.id === id) setSelectedIdea(updated);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleAddComment = async () => {
+    if (!selectedIdea || !commentInput.trim()) return;
+    try {
+      const updated = await api.addIdeaComment(selectedIdea.id, {
+        author: currentUserName,
+        text: commentInput,
+      });
+      setIdeas(prev => prev.map(i => i.id === selectedIdea.id ? updated : i));
+      setSelectedIdea(updated);
+      setCommentInput('');
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const filteredIdeas = ideas.filter(i =>
+    !searchQuery.trim() ||
+    i.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    i.desc.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   return (
     <div style={{ position: 'relative', height: '100%' }}>
@@ -41,17 +88,17 @@ const Innovation = () => {
         <div style={{ display: 'flex', gap: 12 }}>
           <div className="search-bar" style={{ width: 250 }}>
             <Search size={16} />
-            <input type="text" placeholder="Search ideas before posting..." />
+            <input type="text" placeholder="Search ideas before posting..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
           </div>
           <button className="btn-primary" onClick={() => setShowIdeaModal(true)}>Post an Idea</button>
         </div>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {ideas.map(idea => (
+        {filteredIdeas.map(idea => (
           <div key={idea.id} className="card" style={{ display: 'flex', gap: 24, cursor: 'pointer' }} onClick={() => setSelectedIdea(idea)}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 60 }}>
-              <button style={{ color: 'var(--primary-blue)', backgroundColor: 'rgba(30,73,226,0.1)', padding: 12, borderRadius: 8 }}>
+              <button onClick={(e) => handleVote(e, idea.id)} style={{ color: 'var(--primary-blue)', backgroundColor: 'rgba(30,73,226,0.1)', padding: 12, borderRadius: 8 }}>
                 <ThumbsUp size={20} />
               </button>
               <span style={{ fontWeight: 700, fontSize: '1.1rem' }}>{idea.votes}</span>
@@ -120,6 +167,8 @@ const Innovation = () => {
                   className="form-control" 
                   style={{ minHeight: '100px', fontSize: '0.9rem' }}
                   placeholder="Explain your idea briefly..."
+                  value={newIdeaDesc}
+                  onChange={(e) => setNewIdeaDesc(e.target.value)}
                 ></textarea>
               </div>
             </div>
@@ -169,23 +218,22 @@ const Innovation = () => {
                 <MessageCircle size={18} /> Discussion ({selectedIdea.comments})
               </h3>
               
-              {/* Dummy Comments */}
+              {/* Comments */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 24 }}>
-                <div style={{ display: 'flex', gap: 12 }}>
-                  <div style={{ width: 32, height: 32, borderRadius: '50%', backgroundColor: 'var(--primary-blue)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: 600 }}>SD</div>
-                  <div style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.02)', padding: '12px 16px', borderRadius: '0 var(--radius-md) var(--radius-md) var(--radius-md)' }}>
-                    <div style={{ fontSize: '0.85rem', fontWeight: 600, marginBottom: 4 }}>System Admin <span style={{ color: 'var(--text-muted)', fontWeight: 400, marginLeft: 8 }}>2 hours ago</span></div>
-                    <div style={{ fontSize: '0.9rem', color: 'var(--text-dark)' }}>This is a great idea. We could really use this in the HR department!</div>
-                  </div>
-                </div>
-                {newComment && (
-                  <div style={{ display: 'flex', gap: 12 }}>
-                    <div style={{ width: 32, height: 32, borderRadius: '50%', backgroundColor: 'var(--success-green)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: 600 }}>ME</div>
-                    <div style={{ flex: 1, backgroundColor: 'rgba(0,184,148,0.1)', padding: '12px 16px', borderRadius: '0 var(--radius-md) var(--radius-md) var(--radius-md)' }}>
-                      <div style={{ fontSize: '0.85rem', fontWeight: 600, marginBottom: 4 }}>You <span style={{ color: 'var(--text-muted)', fontWeight: 400, marginLeft: 8 }}>Just now</span></div>
-                      <div style={{ fontSize: '0.9rem', color: 'var(--text-dark)' }}>{newComment}</div>
+                {(selectedIdea.commentsList || []).length === 0 ? (
+                  <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>No comments yet. Be the first to comment!</div>
+                ) : (
+                  (selectedIdea.commentsList || []).map((c) => (
+                    <div key={c.id} style={{ display: 'flex', gap: 12 }}>
+                      <div style={{ width: 32, height: 32, borderRadius: '50%', backgroundColor: 'var(--primary-blue)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: 600 }}>
+                        {c.author.split(' ').map(n => n[0]).join('').slice(0, 2)}
+                      </div>
+                      <div style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.02)', padding: '12px 16px', borderRadius: '0 var(--radius-md) var(--radius-md) var(--radius-md)' }}>
+                        <div style={{ fontSize: '0.85rem', fontWeight: 600, marginBottom: 4 }}>{c.author} <span style={{ color: 'var(--text-muted)', fontWeight: 400, marginLeft: 8 }}>{c.createdLabel}</span></div>
+                        <div style={{ fontSize: '0.9rem', color: 'var(--text-dark)' }}>{c.text}</div>
+                      </div>
                     </div>
-                  </div>
+                  ))
                 )}
               </div>
 
@@ -196,18 +244,13 @@ const Innovation = () => {
                   className="form-control" 
                   placeholder="Write a comment..." 
                   style={{ flex: 1 }}
+                  value={commentInput}
+                  onChange={(e) => setCommentInput(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      setNewComment(e.target.value);
-                      e.target.value = '';
-                    }
+                    if (e.key === 'Enter') handleAddComment();
                   }}
                 />
-                <button className="btn-primary" onClick={() => {
-                  const input = document.querySelector('input[placeholder="Write a comment..."]');
-                  setNewComment(input.value);
-                  input.value = '';
-                }}>Post</button>
+                <button className="btn-primary" onClick={handleAddComment}>Post</button>
               </div>
             </div>
           </div>
