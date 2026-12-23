@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { Trophy, Award, Star, Info, X, Zap } from 'lucide-react';
 import { api } from '../api/client';
+import { useRole } from '../context/RoleContext';
 
 const Leaderboard = () => {
+  const { selectedFy } = useRole();
   const [showGuide, setShowGuide] = useState(false);
   const [leaders, setLeaders] = useState([]);
 
   useEffect(() => {
-    api.getLeaderboard().then(setLeaders).catch(console.error);
-  }, []);
+    api.getLeaderboard(selectedFy).then(setLeaders).catch(console.error);
+  }, [selectedFy]);
 
   return (
     <div>
@@ -37,7 +39,13 @@ const Leaderboard = () => {
             </tr>
           </thead>
           <tbody>
-            {leaders.map((leader, idx) => (
+            {leaders.length === 0 ? (
+              <tr>
+                <td colSpan={5} style={{ padding: '28px 24px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                  No points earned yet. Approved ideas and completed automations will appear here.
+                </td>
+              </tr>
+            ) : leaders.map((leader, idx) => (
               <tr key={leader.rank} style={{ borderBottom: idx !== leaders.length - 1 ? '1px solid var(--border-color)' : 'none' }}>
                 <td style={{ padding: '16px 24px', fontWeight: 700, fontSize: '1.1rem', color: leader.rank === 1 ? '#F1C40F' : leader.rank === 2 ? '#BDC3C7' : leader.rank === 3 ? '#CD7F32' : 'var(--text-dark)' }}>
                   #{leader.rank}

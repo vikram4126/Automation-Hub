@@ -23,11 +23,14 @@ public class AutomationRequest
     public string Category { get; set; } = "Power Automate";
     public string? TechnologiesUsed { get; set; }
     public string Priority { get; set; } = "Medium";
-    public string Status { get; set; } = "open"; // open, picked, dev, test, done, duplicate
+    public string Status { get; set; } = "open"; // open, picked, dev, test, done, duplicate, rejected
 
     public double Hours { get; set; }
     public string DateLabel { get; set; } = string.Empty;
     public string SubmittedBy { get; set; } = "Rahul Sharma";
+    public string? SubmittedByEmail { get; set; }
+    public string? ManagerName { get; set; }
+    public string? ManagerEmail { get; set; }
     public string Dept { get; set; } = "Operations";
     public string Frequency { get; set; } = "Monthly";
 
@@ -50,16 +53,25 @@ public class AutomationRequest
     public string? RedirectDetails { get; set; }
 
     public string? PickedBy { get; set; }
-    public bool IsApproved { get; set; } = true;
+    public string? TargetDeveloper { get; set; }
+    public bool IsApproved { get; set; } = false;
+    public string? ApprovedBy { get; set; }
     public string? ApprovedAt { get; set; }
+    public string FinancialYear { get; set; } = string.Empty;
+    public string? RejectionReason { get; set; }
 
     public int Progress { get; set; }
     public string Deadline { get; set; } = "TBD";
     public string? ProgressNotes { get; set; }
+    public string? ProjectUrl { get; set; }
 
     public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? LastUpdatedAt { get; set; }
+    public string? LastUpdatedBy { get; set; }
+    public string? LastActivitySummary { get; set; }
 
     public List<RequestTeamMember> Team { get; set; } = new();
+    public List<RequestAttachment> AttachmentsList { get; set; } = new();
 }
 
 public class RequestTeamMember

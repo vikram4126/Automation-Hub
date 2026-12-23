@@ -1,10 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { MoreHorizontal, MessageSquare, Paperclip, User, X, Sparkles, Trash2, Plus, Users } from 'lucide-react';
+import { MoreHorizontal, MessageSquare, User, X, Sparkles, Trash2, Plus, Users, ExternalLink } from 'lucide-react';
 import { api } from '../api/client';
-
-const DEMO_CURRENT_USER = 'Vikram (Dev)'; // Simulates the logged-in developer
+import { useRole } from '../context/RoleContext';
+import Toast, { useToast } from '../components/Toast';
 
 const BrowseRequests = () => {
+  const { currentRole, currentUserName, user, selectedFy, isArchivedFy, ROLES } = useRole();
+
+  const isCentralApprover =
+    currentUserName?.toLowerCase() === 'ses priye' ||
+    user?.email?.toLowerCase() === 'sespriye@kpmg.com';
   const [selectedTask, setSelectedTask] = useState(null);
   const [showAddTeammate, setShowAddTeammate] = useState(false);
   const [newMate, setNewMate] = useState({ name: '', share: '' });
@@ -12,24 +17,22 @@ const BrowseRequests = () => {
   const [showPickAnyway, setShowPickAnyway] = useState(false);
   const [showFlagExisting, setShowFlagExisting] = useState(false);
   const [existingTeamDetails, setExistingTeamDetails] = useState('');
-  const [toastMessage, setToastMessage] = useState('');
+  const [showRejectBox, setShowRejectBox] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const { toast, showToast } = useToast();
   
   // Filter States
   const [showMyBoard, setShowMyBoard] = useState(false);
+  const [showMyTeamOnly, setShowMyTeamOnly] = useState(false);
   const [filterPriority, setFilterPriority] = useState('All');
 
-  const ALL_DEVELOPERS = ['Anjali (UI)', 'Shantanu', 'Rohan (QA)', 'Yuvraj', 'Sukhvinder', 'Aditi', 'Priya (Design)', 'Kiran'];
-
+  const [developers, setDevelopers] = useState([]);
   const [tasks, setTasks] = useState([]);
 
   useEffect(() => {
-    api.getRequests().then(setTasks).catch(console.error);
-  }, []);
-
-  const showToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(''), 3000);
-  };
+    api.getRequests({ fy: selectedFy }).then(setTasks).catch(console.error);
+    api.getUsers().then(users => setDevelopers(users.map(u => u.name))).catch(console.error);
+  }, [selectedFy]);
 
   const replaceTask = (updatedTask) => {
     setTasks(prev => prev.map(t => t.id === updatedTask.id ? updatedTask : t));
@@ -40,7 +43,7 @@ const BrowseRequests = () => {
     if (!selectedTask) return;
     try {
       const updated = await api.pickRequest(selectedTask.id, {
-        developerName: DEMO_CURRENT_USER,
+        developerName: currentUserName,
         dupJustification: justification,
       });
       replaceTask(updated);
@@ -49,7 +52,36 @@ const BrowseRequests = () => {
       setShowPickAnyway(false);
       setDupJustification('');
     } catch (err) {
-      console.error(err);
+      showToast(err.message || 'Could not pick task', 'error');
+    }
+  };
+
+  const handleApproveTask = async () => {
+    if (!selectedTask) return;
+    try {
+      const updated = await api.approveRequest(selectedTask.id);
+      replaceTask(updated);
+      showToast(`${selectedTask.id} approved by Manager!`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Approval failed', 'error');
+    }
+  };
+
+  const handleRejectTask = async () => {
+    if (!selectedTask) return;
+    if (rejectReason.trim().length < 3) {
+      showToast('Please enter a rejection reason (at least 3 characters).', 'warning');
+      return;
+    }
+    try {
+      const updated = await api.rejectRequest(selectedTask.id, rejectReason.trim());
+      replaceTask(updated);
+      showToast(`${selectedTask.id} rejected.`, 'warning');
+      setSelectedTask(null);
+      setShowRejectBox(false);
+      setRejectReason('');
+    } catch (err) {
+      showToast(err.message || 'Rejection failed', 'error');
     }
   };
 
@@ -58,10 +90,10 @@ const BrowseRequests = () => {
     try {
       const updated = await api.closeDuplicate(selectedTask.id);
       replaceTask(updated);
-      showToast(`${selectedTask.id} closed as duplicate.`);
+      showToast(`${selectedTask.id} closed as duplicate.`, 'warning');
       setSelectedTask(null);
     } catch (err) {
-      console.error(err);
+      showToast(err.message || 'Failed to close duplicate', 'error');
     }
   };
 
@@ -70,22 +102,24 @@ const BrowseRequests = () => {
     try {
       const updated = await api.redirectRequest(selectedTask.id, { redirectDetails: existingTeamDetails });
       replaceTask(updated);
-      showToast('Request redirected to existing team.');
+      showToast('Request redirected to existing team.', 'info');
       setSelectedTask(null);
       setShowFlagExisting(false);
       setExistingTeamDetails('');
     } catch (err) {
-      console.error(err);
+      showToast(err.message || 'Redirect failed', 'error');
     }
   };
 
   const filteredTasks = tasks.filter(t => {
-    // 1. My Board Filter
     if (showMyBoard) {
-      const isMine = t.team.some(m => m.name === DEMO_CURRENT_USER) || t.pickedBy === DEMO_CURRENT_USER;
+      const isMine = t.team.some(m => m.name === currentUserName) || t.pickedBy === currentUserName;
       if (!isMine) return false;
     }
-    // 2. Priority Filter
+    if (showMyTeamOnly) {
+      const isMyTeam = t.managerName?.toLowerCase() === currentUserName.toLowerCase();
+      if (!isMyTeam) return false;
+    }
     if (filterPriority !== 'All') {
       if (t.priority !== filterPriority) return false;
     }
@@ -157,10 +191,18 @@ const BrowseRequests = () => {
             }}
           >
             <option value="All">All Priorities</option>
-            <option value="Critical">🔥 Critical Only</option>
-            <option value="High">🔴 High Only</option>
-            <option value="Medium">🟡 Medium Only</option>
+            <option value="Critical">Critical Only</option>
+            <option value="High">High Only</option>
+            <option value="Medium">Medium Only</option>
           </select>
+          {(currentRole === ROLES.LEADERSHIP || currentRole === ROLES.ADMIN) && (
+            <button
+              className={showMyTeamOnly ? "btn-primary" : "btn-secondary"}
+              onClick={() => setShowMyTeamOnly(!showMyTeamOnly)}
+            >
+              {showMyTeamOnly ? "Viewing My Team" : "My Team"}
+            </button>
+          )}
           <button 
             className={showMyBoard ? "btn-primary" : "btn-secondary"} 
             onClick={() => setShowMyBoard(!showMyBoard)}
@@ -192,6 +234,17 @@ const BrowseRequests = () => {
                     <button style={{ color: 'var(--text-muted)' }} onClick={(e) => e.stopPropagation()}><MoreHorizontal size={16} /></button>
                   </div>
 
+                  {task.requestType === 'Enhancement Request' && (
+                    <div style={{
+                      display: 'inline-flex', alignItems: 'center', gap: 4, marginBottom: 8,
+                      backgroundColor: 'rgba(114, 19, 234, 0.08)', border: '1px solid rgba(114, 19, 234, 0.25)',
+                      borderRadius: 6, padding: '2px 8px', fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-purple)'
+                    }}>
+                      ✨ Enhancement {task.parentRequestCode ? `· ${task.parentRequestCode}` : ''}
+                      {task.status === 'open' && task.targetDeveloper ? ` · Suggested: ${task.targetDeveloper}` : ''}
+                    </div>
+                  )}
+
                   {task.isPotentialDuplicate && task.duplicateOf && (
                     <div style={{
                       display: 'flex', alignItems: 'center', gap: 5, marginBottom: 8,
@@ -206,18 +259,24 @@ const BrowseRequests = () => {
                   
                   {task.status === 'open' && task.isApproved && (
                     <div style={{ fontSize: '0.73rem', color: 'var(--success-green)', fontWeight: 600, marginBottom: 8 }}>
-                      ✅ Approved on {task.approvedAt}
+                      ✅ Approved
                     </div>
                   )}
                   {task.status === 'open' && task.isApproved === false && (
                     <div style={{ fontSize: '0.73rem', color: '#D68910', fontWeight: 600, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 4 }}>
-                      🔒 Awaiting Manager Approval
+                      🔒 Awaiting
                     </div>
                   )}
                   
                   <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
                     <span className={`badge ${getPriorityColor(task.priority)}`}>{task.priority}</span>
-                    <span className="badge badge-info">{task.category}</span>
+                    {task.technologiesUsed && task.technologiesUsed.length > 0 ? (
+                      <span className="badge badge-info">{task.technologiesUsed.join(', ')}</span>
+                    ) : (
+                      <span className="badge" style={{ backgroundColor: 'rgba(0,51,141,0.08)', color: 'var(--primary-blue)' }}>
+                        {task.dept}
+                      </span>
+                    )}
                   </div>
                   
                   <div style={{ fontSize: '0.8rem', color: 'var(--success-green)', fontWeight: 500, marginBottom: 12 }}>
@@ -231,7 +290,6 @@ const BrowseRequests = () => {
                     </div>
                     <div style={{ display: 'flex', gap: 8 }}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}><MessageSquare size={14}/> 2</span>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}><Paperclip size={14}/> 1</span>
                     </div>
                   </div>
                   
@@ -278,7 +336,30 @@ const BrowseRequests = () => {
                 <span className={`badge ${getPriorityColor(selectedTask.priority)}`}>Priority: {selectedTask.priority}</span>
                 <span className="badge badge-info">Picked by: {selectedTask.pickedBy || 'Unassigned'}</span>
                 <span className="badge badge-success">ROI: ~{selectedTask.hours} hrs/yr</span>
+                {(selectedTask.approvedBy || selectedTask.managerName) && (
+                  <span className="badge" style={{ backgroundColor: 'rgba(0,51,141,0.08)', color: 'var(--primary-blue)' }}>
+                    Approver: {selectedTask.approvedBy || selectedTask.managerName}
+                  </span>
+                )}
               </div>
+
+              {selectedTask.requestType === 'Enhancement Request' && (
+                <div style={{
+                  marginBottom: 14, padding: '10px 14px', borderRadius: 'var(--radius-md)',
+                  backgroundColor: 'rgba(114, 19, 234, 0.06)', border: '1px solid rgba(114, 19, 234, 0.25)',
+                  fontSize: '0.83rem', display: 'flex', flexDirection: 'column', gap: 4
+                }}>
+                  <div style={{ fontWeight: 700, color: 'var(--accent-purple)' }}>
+                    ✨ Enhancement Request {selectedTask.parentRequestCode ? `(Base Project: ${selectedTask.parentRequestCode})` : ''}
+                  </div>
+                  {selectedTask.targetDeveloper && (
+                    <div><strong>Suggested Developer (Original Author):</strong> {selectedTask.targetDeveloper}</div>
+                  )}
+                  {selectedTask.whyNotEnough && (
+                    <div><strong>Requested Change / Why Needed:</strong> {selectedTask.whyNotEnough}</div>
+                  )}
+                </div>
+              )}
 
               <h3 style={{ fontSize: '0.95rem', marginBottom: 6, color: 'var(--text-dark)' }}>Problem Description</h3>
               <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', lineHeight: 1.5, marginBottom: 16, padding: 12, backgroundColor: 'var(--bg-color)', borderRadius: 'var(--radius-md)' }}>
@@ -295,8 +376,16 @@ const BrowseRequests = () => {
                 display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, fontSize: '0.82rem'
               }}>
                 <div>
-                  <div style={{ color: 'var(--text-muted)', marginBottom: 2 }}>Technology</div>
-                  <div style={{ fontWeight: 600, color: 'var(--primary-blue)' }}>{selectedTask.aiTech}</div>
+                  <div style={{ color: 'var(--text-muted)', marginBottom: 2 }}>
+                    {selectedTask.technologiesUsed?.length > 0 ? 'Technologies Used' : 'Suggested Tech'}
+                  </div>
+                  <div style={{ fontWeight: 600, color: 'var(--primary-blue)' }}>
+                    {selectedTask.technologiesUsed?.length > 0
+                      ? selectedTask.technologiesUsed.join(', ')
+                      : (selectedTask.status === 'open'
+                          ? 'TBD (Developer will select)'
+                          : (selectedTask.aiTech || selectedTask.category))}
+                  </div>
                 </div>
                 <div>
                   <div style={{ color: 'var(--text-muted)', marginBottom: 2 }}>Complexity</div>
@@ -330,24 +419,9 @@ const BrowseRequests = () => {
                   <div style={{ color: 'var(--text-muted)', marginBottom: 2 }}>💡 Ideal Solution (suggested by user)</div>
                   <div style={{ fontWeight: 500 }}>{selectedTask.idealSolution || '—'}</div>
                 </div>
-                <div style={{ padding: '8px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <div style={{ color: 'var(--text-muted)', marginBottom: 2 }}>✅ Expected Benefits</div>
-                    <div style={{ fontWeight: 500 }}>{selectedTask.benefits || '—'}</div>
-                  </div>
-                  {selectedTask.attachments > 0 && (
-                    <div style={{ marginLeft: 12 }}>
-                      <div style={{ color: 'var(--text-muted)', marginBottom: 2, fontSize: '0.75rem', textAlign: 'right' }}>Attachments</div>
-                      <button style={{ 
-                        display: 'flex', alignItems: 'center', gap: 6, 
-                        backgroundColor: 'rgba(37,99,235,0.1)', color: 'var(--primary-blue)', 
-                        border: '1px solid rgba(37,99,235,0.2)', borderRadius: '16px', 
-                        padding: '4px 10px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' 
-                      }}>
-                        📎 View {selectedTask.attachments} file{selectedTask.attachments > 1 ? 's' : ''}
-                      </button>
-                    </div>
-                  )}
+                <div style={{ padding: '8px 14px' }}>
+                  <div style={{ color: 'var(--text-muted)', marginBottom: 2 }}>✅ Expected Benefits</div>
+                  <div style={{ fontWeight: 500 }}>{selectedTask.benefits || '—'}</div>
                 </div>
               </div>
 
@@ -361,7 +435,7 @@ const BrowseRequests = () => {
                       <Users size={15} /> Assigned Team & Points Share
                     </h3>
                     {/* Only Lead can Add Teammate — always visible to lead */}
-                    {selectedTask.pickedBy === DEMO_CURRENT_USER && (
+                    {selectedTask.pickedBy === currentUserName && (
                       <button 
                         className="btn-secondary" 
                         style={{ fontSize: '0.75rem', padding: '4px 12px', display: 'flex', alignItems: 'center', gap: 4 }}
@@ -378,8 +452,8 @@ const BrowseRequests = () => {
                       <div key={i} style={{ 
                         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                         padding: '8px 12px', marginBottom: 8, borderRadius: 'var(--radius-md)',
-                        backgroundColor: member.name === DEMO_CURRENT_USER ? 'rgba(37,99,235,0.05)' : 'var(--bg-color)',
-                        border: `1px solid ${member.name === DEMO_CURRENT_USER ? 'var(--primary-blue)' : 'var(--border-color)'}`
+                        backgroundColor: member.name === currentUserName ? 'rgba(37,99,235,0.05)' : 'var(--bg-color)',
+                        border: `1px solid ${member.name === currentUserName ? 'var(--primary-blue)' : 'var(--border-color)'}`
                       }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--success-green)' }}></div>
@@ -396,7 +470,7 @@ const BrowseRequests = () => {
                             </div>
                           </div>
                           {/* Remove button - only Lead can remove, and can't remove themselves */}
-                          {selectedTask.pickedBy === DEMO_CURRENT_USER && member.name !== DEMO_CURRENT_USER && (
+                          {selectedTask.pickedBy === currentUserName && member.name !== currentUserName && (
                             <button onClick={() => handleRemoveTeammate(member.name)} style={{ color: '#E74C3C', background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}>
                               <Trash2 size={14} />
                             </button>
@@ -413,7 +487,7 @@ const BrowseRequests = () => {
                     )}
 
                     {/* Add Teammate Form */}
-                    {showAddTeammate && selectedTask.pickedBy === DEMO_CURRENT_USER && (
+                    {showAddTeammate && selectedTask.pickedBy === currentUserName && (
                       <div style={{ marginTop: 12, padding: 12, backgroundColor: 'rgba(37,99,235,0.04)', border: '1px solid var(--primary-blue)', borderRadius: 'var(--radius-md)' }}>
                         <div style={{ fontWeight: 600, fontSize: '0.85rem', marginBottom: 10, color: 'var(--primary-blue)' }}>+ Add New Teammate</div>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
@@ -425,7 +499,7 @@ const BrowseRequests = () => {
                               style={{ width: '100%', padding: '6px 10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-color)', fontSize: '0.85rem', backgroundColor: 'var(--card-white)' }}
                             >
                               <option value="">-- Select Person --</option>
-                              {ALL_DEVELOPERS.filter(d => !selectedTask.team.find(m => m.name === d)).map(d => (
+                              {developers.filter(d => !selectedTask.team.find(m => m.name === d)).map(d => (
                                 <option key={d} value={d}>{d}</option>
                               ))}
                             </select>
@@ -473,11 +547,10 @@ const BrowseRequests = () => {
               {selectedTask.status === 'open' && selectedTask.isPotentialDuplicate && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                    🤖 <strong style={{ color: '#C0392B' }}>Duplicate Detected:</strong> Matches existing request 
+                    🤖 <strong style={{ color: '#C0392B' }}>Duplicate Detected:</strong> Matches existing request
                     <span style={{ color: '#C0392B', fontWeight: 700, marginLeft: 4 }}>
-                      {selectedTask.duplicateOf ? selectedTask.duplicateOf : 'REQ-023'}
+                      {selectedTask.duplicateOf || 'an existing project'}
                     </span>
-                    <span style={{ marginLeft: 4 }}>— "Banner Creator with React"</span>
                   </div>
                   
                   {showPickAnyway && (
@@ -498,8 +571,8 @@ const BrowseRequests = () => {
                 </div>
               )}
 
-              {/* Flag Existing Form */}
-              {selectedTask.status === 'open' && showFlagExisting && (
+              {/* Flag Existing Form — Ses Priye only */}
+              {selectedTask.status === 'open' && isCentralApprover && showFlagExisting && (
                 <div style={{ marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                     🛑 <strong style={{ color: '#D68910' }}>Flag as Existing Solution:</strong> If another team already built this, provide details so we can redirect the user.
@@ -518,35 +591,136 @@ const BrowseRequests = () => {
                 </div>
               )}
 
+              {/* Rejection Reason Form — Ses Priye only */}
+              {selectedTask.status === 'open' && isCentralApprover && showRejectBox && (
+                <div style={{ marginBottom: 8, padding: 12, borderRadius: 'var(--radius-sm)', backgroundColor: 'rgba(231,76,60,0.06)', border: '1px solid rgba(231,76,60,0.35)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#C0392B' }}>
+                    Rejection Reason <span style={{ color: '#E74C3C' }}>*</span>
+                  </div>
+                  <textarea
+                    rows={2}
+                    placeholder="Enter reason for rejecting this request (min 3 characters)..."
+                    value={rejectReason}
+                    onChange={e => setRejectReason(e.target.value)}
+                    autoFocus
+                    style={{
+                      width: '100%', padding: '8px 12px', borderRadius: 'var(--radius-sm)',
+                      border: '1px solid #E74C3C', fontSize: '0.83rem', resize: 'none',
+                      fontFamily: 'inherit', boxSizing: 'border-box'
+                    }}
+                  />
+                </div>
+              )}
+
               {/* Footer Buttons (All in one row) */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10 }}>
-                <button className="btn-secondary" onClick={() => { setSelectedTask(null); setShowPickAnyway(false); setDupJustification(''); setShowFlagExisting(false); setExistingTeamDetails(''); }}>Close</button>
-                
-                {selectedTask.status === 'open' && selectedTask.isPotentialDuplicate && !showPickAnyway && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <button className="btn-secondary" onClick={() => { setSelectedTask(null); setShowPickAnyway(false); setDupJustification(''); setShowFlagExisting(false); setExistingTeamDetails(''); setShowRejectBox(false); setRejectReason(''); }}>Close</button>
+
+                {!isArchivedFy && selectedTask.status === 'open' && selectedTask.isApproved === false && (
+                  isCentralApprover ? (
+                    showRejectBox ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={() => { setShowRejectBox(false); setRejectReason(''); }}
+                        >
+                          Back
+                        </button>
+                        <button
+                          type="button"
+                          disabled={rejectReason.trim().length < 3}
+                          onClick={handleRejectTask}
+                          style={{
+                            backgroundColor: '#E74C3C', color: '#fff', border: 'none', borderRadius: 'var(--radius-sm)',
+                            padding: '7px 16px', fontWeight: 700, fontSize: '0.84rem',
+                            cursor: rejectReason.trim().length >= 3 ? 'pointer' : 'not-allowed',
+                            opacity: rejectReason.trim().length >= 3 ? 1 : 0.5,
+                          }}
+                        >
+                          Confirm Reject
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => setShowRejectBox(true)}
+                          style={{ backgroundColor: 'transparent', color: '#E74C3C', border: '1px solid #E74C3C', borderRadius: 'var(--radius-sm)', padding: '7px 14px', fontWeight: 600, fontSize: '0.84rem', cursor: 'pointer' }}
+                        >
+                          ✕ Reject
+                        </button>
+                      {selectedTask.isPotentialDuplicate ? (
+                        <button
+                          style={{
+                            backgroundColor: '#E74C3C', color: '#fff', border: 'none', borderRadius: 'var(--radius-sm)',
+                            padding: '7px 16px', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5
+                          }}
+                          onClick={handleCloseDuplicate}
+                        >
+                          <X size={14} /> Close as Duplicate
+                        </button>
+                      ) : showFlagExisting ? (
+                        <button
+                          disabled={!existingTeamDetails.trim()}
+                          onClick={handleRedirectExisting}
+                          className="btn-primary"
+                          style={{ fontSize: '0.82rem', opacity: existingTeamDetails.trim() ? 1 : 0.5, backgroundColor: '#D68910', borderColor: '#D68910' }}
+                        >
+                          Confirm Redirect
+                        </button>
+                      ) : (
+                        <button
+                          style={{
+                            backgroundColor: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-color)',
+                            borderRadius: 'var(--radius-sm)', padding: '7px 14px', fontWeight: 600, fontSize: '0.84rem', cursor: 'pointer'
+                          }}
+                          onClick={() => setShowFlagExisting(true)}
+                        >
+                          Redirect / Already Exists
+                        </button>
+                      )}
+                      <button
+                        onClick={handleApproveTask}
+                        className="btn-primary"
+                        style={{ backgroundColor: 'var(--success-green)', fontSize: '0.84rem' }}
+                      >
+                        ✓ Approve Request
+                      </button>
+                    </>
+                    )
+                  ) : (
+                    <button className="btn-primary" disabled style={{ opacity: 0.6, cursor: 'not-allowed' }}>
+                      🔒 Only Ses Priye Can Approve
+                    </button>
+                  )
+                )}
+
+                {!isArchivedFy && selectedTask.status === 'open' && selectedTask.isApproved && selectedTask.isPotentialDuplicate && !showPickAnyway && (
                   <>
-                    <button 
-                      style={{ 
-                        backgroundColor: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-color)', 
-                        borderRadius: 'var(--radius-sm)', padding: '7px 14px', fontWeight: 600, fontSize: '0.84rem', cursor: selectedTask.isApproved === false ? 'not-allowed' : 'pointer', opacity: selectedTask.isApproved === false ? 0.5 : 1 
-                      }} 
-                      onClick={() => selectedTask.isApproved !== false && setShowPickAnyway(true)}
-                      disabled={selectedTask.isApproved === false}
+                    <button
+                      style={{
+                        backgroundColor: 'transparent', color: 'var(--primary-blue)', border: '1px solid var(--primary-blue)',
+                        borderRadius: 'var(--radius-sm)', padding: '7px 14px', fontWeight: 600, fontSize: '0.84rem', cursor: 'pointer'
+                      }}
+                      onClick={() => setShowPickAnyway(true)}
                     >
-                      {selectedTask.isApproved === false ? '🔒 Locked' : 'Pick Anyway'}
+                      Pick Anyway
                     </button>
-                    <button 
-                      style={{ 
-                        backgroundColor: '#E74C3C', color: '#fff', border: 'none', borderRadius: 'var(--radius-sm)', 
-                        padding: '7px 16px', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 
-                      }} 
-                      onClick={handleCloseDuplicate}
-                    >
-                      <X size={14} /> Close as Duplicate
-                    </button>
+                    {isCentralApprover && (
+                      <button
+                        style={{
+                          backgroundColor: '#E74C3C', color: '#fff', border: 'none', borderRadius: 'var(--radius-sm)',
+                          padding: '7px 16px', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5
+                        }}
+                        onClick={handleCloseDuplicate}
+                      >
+                        <X size={14} /> Close as Duplicate
+                      </button>
+                    )}
                   </>
                 )}
 
-                {selectedTask.status === 'open' && selectedTask.isPotentialDuplicate && showPickAnyway && (
+                {!isArchivedFy && selectedTask.status === 'open' && selectedTask.isApproved && selectedTask.isPotentialDuplicate && showPickAnyway && (
                   <button
                     disabled={!dupJustification.trim()}
                     onClick={() => handlePickTask(dupJustification)}
@@ -557,10 +731,8 @@ const BrowseRequests = () => {
                   </button>
                 )}
 
-                {selectedTask.status === 'open' && !selectedTask.isPotentialDuplicate && (
-                  selectedTask.isApproved === false ? (
-                    <button className="btn-primary" disabled style={{ opacity: 0.6, cursor: 'not-allowed' }}>🔒 Awaiting Approval</button>
-                  ) : showFlagExisting ? (
+                {!isArchivedFy && selectedTask.status === 'open' && selectedTask.isApproved && !selectedTask.isPotentialDuplicate && (
+                  isCentralApprover && showFlagExisting ? (
                     <button
                       disabled={!existingTeamDetails.trim()}
                       onClick={handleRedirectExisting}
@@ -571,22 +743,36 @@ const BrowseRequests = () => {
                     </button>
                   ) : (
                     <>
-                      <button 
-                        style={{ 
-                          backgroundColor: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-color)', 
-                          borderRadius: 'var(--radius-sm)', padding: '7px 14px', fontWeight: 600, fontSize: '0.84rem', cursor: 'pointer' 
-                        }} 
-                        onClick={() => setShowFlagExisting(true)}
-                      >
-                        Redirect / Already Exists
-                      </button>
+                      {isCentralApprover && (
+                        <button
+                          style={{
+                            backgroundColor: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-color)',
+                            borderRadius: 'var(--radius-sm)', padding: '7px 14px', fontWeight: 600, fontSize: '0.84rem', cursor: 'pointer'
+                          }}
+                          onClick={() => setShowFlagExisting(true)}
+                        >
+                          Redirect / Already Exists
+                        </button>
+                      )}
                       <button className="btn-primary" onClick={() => handlePickTask(null)}>Pick This Task</button>
                     </>
                   )
                 )}
                 
                 {selectedTask.status !== 'open' && (
-                  <button className="btn-primary" disabled style={{ opacity: 0.6 }}>Already Assigned</button>
+                  selectedTask.status === 'done' && selectedTask.projectUrl ? (
+                    <a
+                      href={selectedTask.projectUrl.startsWith('http') ? selectedTask.projectUrl : `https://${selectedTask.projectUrl}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-primary"
+                      style={{ backgroundColor: 'var(--success-green)', textDecoration: 'none' }}
+                    >
+                      <ExternalLink size={15} /> Open Project URL
+                    </a>
+                  ) : (
+                    <button className="btn-primary" disabled style={{ opacity: 0.6 }}>Already Assigned</button>
+                  )
                 )}
               </div>
             </div>
@@ -594,18 +780,7 @@ const BrowseRequests = () => {
           </div>
         </div>
       )}
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div style={{
-          position: 'fixed', bottom: 24, right: 24, zIndex: 9999,
-          backgroundColor: '#27ae60', color: '#fff', padding: '12px 20px',
-          borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-lg)',
-          display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.9rem', fontWeight: 600,
-          animation: 'fadeSlideUp 0.3s ease-out'
-        }}>
-          <Sparkles size={16} /> {toastMessage}
-        </div>
-      )}
+      <Toast toast={toast} />
 
       <style>{`
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }

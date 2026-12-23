@@ -500,3 +500,28 @@ textarea.form-control {
   font-size: 0.875rem;
   color: var(--text-muted);
 }
+
+/* My Team Tracking 5-per-row responsive grid */
+.team-tracking-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 1320px) {
+  .team-tracking-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .team-tracking-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .team-tracking-grid {
+    grid-template-columns: 1fr;
+  }
+}

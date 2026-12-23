@@ -6,6 +6,24 @@ namespace AutomationHub.Api.Services;
 
 public static class GamificationService
 {
+    public static string GetFinancialYear(DateTime date)
+    {
+        var local = date.Kind == DateTimeKind.Utc ? date.ToLocalTime() : date;
+        var startYear = local.Month >= 10 ? local.Year : local.Year - 1;
+        return $"FY {startYear}-{(startYear + 1) % 100:D2}";
+    }
+
+    public static string GetCurrentFinancialYear() => GetFinancialYear(DateTime.Now);
+
+    public static int ParseFyStartYear(string? fy)
+    {
+        if (string.IsNullOrWhiteSpace(fy)) return 0;
+        var clean = fy.Replace("FY", "", StringComparison.OrdinalIgnoreCase).Trim();
+        var dash = clean.IndexOf('-');
+        var yearPart = dash > 0 ? clean[..dash] : clean;
+        return int.TryParse(yearPart.Trim(), out var yr) ? yr : 0;
+    }
+
     public static int GetFrequencyMultiplier(string? frequency) => frequency switch
     {
         "Daily" => 250,
@@ -30,7 +48,19 @@ public static class GamificationService
         _ => "Innovator"
     };
 
-    public static async Task AwardPointsAsync(AppDbContext db, string rawName, int pointsToAdd, double hrsToAdd = 0, int appsToAdd = 0, int flowsToAdd = 0)
+    public static async Task AwardPointsAsync(
+        AppDbContext db,
+        string rawName,
+        int pointsToAdd,
+        double hrsToAdd = 0,
+        int appsToAdd = 0,
+        int flowsToAdd = 0,
+        string? category = null,
+        string? referenceCode = null,
+        string? title = null,
+        string? reason = null,
+        string? awardedBy = null,
+        string? financialYear = null)
     {
         if (string.IsNullOrWhiteSpace(rawName)) return;
 
@@ -39,6 +69,8 @@ public static class GamificationService
         var user = await db.UserStats.FirstOrDefaultAsync(u =>
             u.Name.ToLower() == rawName.ToLower() ||
             u.Name.ToLower() == normalized.ToLower());
+
+        var targetName = user?.Name ?? normalized;
 
         if (user == null)
         {
@@ -63,6 +95,22 @@ public static class GamificationService
             user.Flows += flowsToAdd;
             user.Title = ComputeBadge(user.Points);
             user.LastUpdated = DateTime.UtcNow;
+        }
+
+        if (pointsToAdd > 0 && !string.IsNullOrWhiteSpace(reason))
+        {
+            db.PointTransactions.Add(new PointTransaction
+            {
+                UserName = targetName,
+                Points = pointsToAdd,
+                Category = string.IsNullOrWhiteSpace(category) ? "Achievement" : category,
+                ReferenceCode = referenceCode ?? string.Empty,
+                Title = title ?? string.Empty,
+                Reason = reason,
+                AwardedBy = awardedBy,
+                FinancialYear = string.IsNullOrWhiteSpace(financialYear) ? GetCurrentFinancialYear() : financialYear,
+                CreatedAt = DateTime.UtcNow
+            });
         }
     }
 }

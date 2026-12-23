@@ -46,12 +46,13 @@ const Innovation = () => {
     }
   };
 
-  const handleVote = async (e, id) => {
+  const handleVote = async (e, idea) => {
     e.stopPropagation();
+    if (idea.hasVoted) return;
     try {
-      const updated = await api.voteIdea(id);
-      setIdeas(prev => prev.map(i => i.id === id ? updated : i));
-      if (selectedIdea?.id === id) setSelectedIdea(updated);
+      const updated = await api.voteIdea(idea.id);
+      setIdeas(prev => prev.map(i => i.id === idea.id ? updated : i));
+      if (selectedIdea?.id === idea.id) setSelectedIdea(updated);
     } catch (err) {
       console.error(err);
     }
@@ -98,7 +99,18 @@ const Innovation = () => {
         {filteredIdeas.map(idea => (
           <div key={idea.id} className="card" style={{ display: 'flex', gap: 24, cursor: 'pointer' }} onClick={() => setSelectedIdea(idea)}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 60 }}>
-              <button onClick={(e) => handleVote(e, idea.id)} style={{ color: 'var(--primary-blue)', backgroundColor: 'rgba(30,73,226,0.1)', padding: 12, borderRadius: 8 }}>
+              <button
+                onClick={(e) => handleVote(e, idea)}
+                disabled={idea.hasVoted}
+                title={idea.hasVoted ? 'You already voted' : 'Vote'}
+                style={{
+                  color: idea.hasVoted ? '#fff' : 'var(--primary-blue)',
+                  backgroundColor: idea.hasVoted ? 'var(--primary-blue)' : 'rgba(30,73,226,0.1)',
+                  padding: 12,
+                  borderRadius: 8,
+                  cursor: idea.hasVoted ? 'not-allowed' : 'pointer',
+                }}
+              >
                 <ThumbsUp size={20} />
               </button>
               <span style={{ fontWeight: 700, fontSize: '1.1rem' }}>{idea.votes}</span>

@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 import { api } from '../api/client';
+import { useRole } from '../context/RoleContext';
 
 const Reports = () => {
+  const { selectedFy } = useRole();
   const [reportData, setReportData] = useState(null);
 
   useEffect(() => {
-    api.getReports().then(setReportData).catch(console.error);
-  }, []);
+    api.getReports(selectedFy).then(setReportData).catch(console.error);
+  }, [selectedFy]);
 
   const data = reportData?.deptBreakdown || [];
   const COLORS = ['var(--primary-blue)', 'var(--secondary-blue)', 'var(--success-green)', 'var(--accent-purple)', '#f39c12', '#e74c3c'];
@@ -91,8 +93,8 @@ const Reports = () => {
 
       {/* Monthly Bar Chart */}
       <div className="card" style={{ marginTop: 24 }}>
-        <h3 style={{ fontSize: '1.1rem', marginBottom: 8 }}>Monthly Requests &amp; Hours Saved — FY Oct to Sep</h3>
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: 24 }}>Jul, Aug, Sep will update as the financial year progresses.</p>
+        <h3 style={{ fontSize: '1.1rem', marginBottom: 8 }}>Monthly Requests &amp; Hours Saved — {selectedFy} (Oct to Sep)</h3>
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: 24 }}>Updates live across the Oct–Sep financial year as requests are submitted and completed.</p>
         <div style={{ height: 300 }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={monthlyData}>

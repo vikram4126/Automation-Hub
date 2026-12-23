@@ -30,3 +30,7 @@ backend/obj/
 backend/*.db
 backend/*.db-shm
 backend/*.db-wal
+backend/uploads/
+backend/wwwroot/
+backend/.aspnet/
+backend copy/
