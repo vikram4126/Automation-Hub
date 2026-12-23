@@ -1,197 +1,168 @@
-import React, { useState, useEffect } from 'react';
-import { Settings, Database, Plus, Trash2, Upload, GitBranch, Shield } from 'lucide-react';
-import { api } from '../api/client';
-import OrgChartTree from '../components/OrgChartTree';
+import React, { useState } from 'react';
+import { Database, RotateCcw, Shield, Users } from 'lucide-react';
 import { useRole } from '../context/RoleContext';
 import Toast, { useToast } from '../components/Toast';
 
 const AdminPanel = () => {
-  const { currentRole, ROLES } = useRole();
-  const isAdmin = currentRole === ROLES.ADMIN;
-
-  const [activeTab, setActiveTab] = useState('org'); // 'org' | 'import' | 'rules' | 'settings'
-  const [rules, setRules] = useState([]);
-  const [csvText, setCsvText] = useState('');
-  const [defaultPwd, setDefaultPwd] = useState('Wecome@123');
-  const [importStatus, setImportStatus] = useState(null);
+  const { users, ROLES, canApprove, currentRole, updateUserRole, resetDemoData } = useRole();
   const { toast, showToast } = useToast();
+  const [search, setSearch] = useState('');
 
-  const [newRule, setNewRule] = useState({
-    ruleName: '',
-    keywords: '',
-    ruleType: 'TechRecommendation',
-    suggestedTech: 'Power Automate (Cloud Flow)',
-    complexity: 'Medium',
-    timeline: '2 Weeks',
-    message: '',
-  });
+  const canEditRoles = canApprove || currentRole === ROLES.LEADERSHIP;
 
-  useEffect(() => {
-    api.getCopilotRules().then(setRules).catch(console.error);
-  }, []);
+  const filteredUsers = users.filter(u =>
+    u.name.toLowerCase().includes(search.toLowerCase()) ||
+    u.email.toLowerCase().includes(search.toLowerCase()) ||
+    u.department.toLowerCase().includes(search.toLowerCase())
+  );
 
-  const handleAddRule = async () => {
-    if (!newRule.ruleName.trim() || !newRule.keywords.trim()) return;
-    try {
-      const created = await api.createCopilotRule(newRule);
-      setRules(prev => [...prev, created]);
-      setNewRule({
-        ruleName: '',
-        keywords: '',
-        ruleType: 'TechRecommendation',
-        suggestedTech: 'Power Automate (Cloud Flow)',
-        complexity: 'Medium',
-        timeline: '2 Weeks',
-        message: '',
-      });
-      showToast('Copilot rule added!', 'success');
-    } catch (err) {
-      showToast(err.message || 'Failed to add rule', 'error');
+  const handleRoleChange = (email, role) => {
+    const res = updateUserRole(email, role);
+    if (!res.ok) {
+      showToast(res.error || 'Could not update role.', 'error');
+      return;
     }
-  };
-
-  const handleDeleteRule = async (id) => {
-    try {
-      await api.deleteCopilotRule(id);
-      setRules(prev => prev.filter(r => r.id !== id));
-      showToast('Rule deleted.', 'warning');
-    } catch (err) {
-      showToast(err.message || 'Failed to delete rule', 'error');
-    }
-  };
-
-  const handleImportCsv = async () => {
-    if (!csvText.trim()) return;
-    setImportStatus({ message: 'Importing...', type: 'info' });
-    try {
-      const res = await api.importUsers(csvText, defaultPwd);
-      setImportStatus({ message: res.message, type: 'success' });
-      showToast(res.message, 'success');
-    } catch (err) {
-      const msg = err.message || 'Import failed';
-      setImportStatus({ message: msg, type: 'error' });
-      showToast(msg, 'error');
-    }
-  };
-
-  const handleCsvFileUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => setCsvText(String(ev.target?.result || ''));
-    reader.readAsText(file);
+    showToast(`App_Roles updated for ${email} -> ${role}`, 'success');
   };
 
   return (
-    <div>
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: '1.5rem', marginBottom: 4, color: 'var(--primary-blue)', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Shield size={22} /> Admin Panel
-        </h1>
-        <p style={{ color: 'var(--text-muted)', margin: 0 }}>
-          Manage organization tree, employee roles, Excel imports, and Copilot rules.
-        </p>
-      </div>
-
-      {/* Navigation Tabs */}
-      <div style={{ display: 'flex', gap: 10, marginBottom: 20, flexWrap: 'wrap' }}>
-        {[
-          { id: 'org', label: 'Org Chart & Roles', icon: GitBranch },
-          { id: 'import', label: 'Excel / CSV Bulk Import', icon: Upload },
-          { id: 'rules', label: `Copilot Rules (${rules.length})`, icon: Database },
-          { id: 'settings', label: 'System Settings', icon: Settings },
-        ].map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={activeTab === tab.id ? 'btn-primary' : 'btn-secondary'}
-            style={{ padding: '8px 16px', fontSize: '0.88rem' }}
-          >
-            <tab.icon size={15} /> {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {activeTab === 'org' && <OrgChartTree canEdit={isAdmin} />}
-
-      {activeTab === 'import' && (
-        <div className="card">
-          <h3 style={{ fontSize: '1.1rem', marginBottom: 8 }}>Bulk Import Employees from Excel / CSV</h3>
-          <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', marginBottom: 16 }}>
-            Copy rows directly from Excel (including header row) and paste below, or upload a <code>.csv</code> file.
-            Supported headers: <code>Employee Name</code>, <code>India Email</code>, <code>IN username</code>, <code>IND Emp ID</code>, <code>BU</code>, <code>PM 1</code>, <code>Designation</code>, <code>Role</code>.
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+        <div>
+          <h1 style={{ fontSize: '1.45rem', margin: '0 0 4px', color: '#00338d', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Database size={22} /> SharePoint Lists & App_Roles Mirror
+          </h1>
+          <p style={{ color: '#64748b', margin: 0, fontSize: '0.86rem' }}>
+            1-to-1 blueprint of the 3 SharePoint Lists powering the Power Apps version (zero password/login tables, zero points tables).
           </p>
-          <div style={{ display: 'flex', gap: 12, marginBottom: 14, alignItems: 'center', flexWrap: 'wrap' }}>
-            <label className="btn-secondary" style={{ cursor: 'pointer' }}>
-              <Upload size={15} /> Choose .CSV File
-              <input type="file" accept=".csv,.txt,.tsv" style={{ display: 'none' }} onChange={handleCsvFileUpload} />
-            </label>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>Default Password:</span>
-              <input className="form-control" style={{ width: 160 }} value={defaultPwd} onChange={e => setDefaultPwd(e.target.value)} />
-            </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            resetDemoData();
+            showToast('POC SharePoint data reset to initial starter dataset.', 'success');
+          }}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            background: '#fff',
+            border: '1px solid #cbd5e1',
+            borderRadius: 8,
+            padding: '8px 14px',
+            fontSize: '0.8rem',
+            fontWeight: 600,
+            color: '#334155',
+            cursor: 'pointer',
+          }}
+        >
+          <RotateCcw size={14} /> Reset POC Data
+        </button>
+      </div>
+
+      {/* SharePoint List Architecture Summary */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+        <div className="card" style={{ padding: 16 }}>
+          <div style={{ fontWeight: 700, color: '#00338d', fontSize: '0.9rem', marginBottom: 4 }}>
+            1. App_Roles
           </div>
-          <textarea
-            className="form-control"
-            style={{ minHeight: 220, fontFamily: 'monospace', fontSize: '0.8rem', marginBottom: 14 }}
-            placeholder="Paste copied Excel table rows here..."
-            value={csvText}
-            onChange={e => setCsvText(e.target.value)}
+          <div style={{ fontSize: '0.78rem', color: '#475569', lineHeight: 1.45 }}>
+            Columns: Title (Full Name), Email, Department, Designation, Role (Employee / Developer / Approver / Leadership). Matched via <code style={{ fontSize: '0.74rem' }}>User().Email</code>.
+          </div>
+        </div>
+        <div className="card" style={{ padding: 16 }}>
+          <div style={{ fontWeight: 700, color: '#00338d', fontSize: '0.9rem', marginBottom: 4 }}>
+            2. Automation_Requests
+          </div>
+          <div style={{ fontSize: '0.78rem', color: '#475569', lineHeight: 1.45 }}>
+            Columns: RequestID, Title, Description, Department, Priority, Frequency, HoursBefore, HoursAfter, AnnualHoursSaved, FinancialYear, ApprovalStatus, DeclineReason, ProjectStatus, Progress, PickedByEmail, TeamSplitsJSON, SplitApprovedBySes, DeployedURL.
+          </div>
+        </div>
+        <div className="card" style={{ padding: 16 }}>
+          <div style={{ fontWeight: 700, color: '#00338d', fontSize: '0.9rem', marginBottom: 4 }}>
+            3. Automation_Ideas
+          </div>
+          <div style={{ fontSize: '0.78rem', color: '#475569', lineHeight: 1.45 }}>
+            Columns: Title, CategoryTag, Description, SubmittedByEmail, VotesCount, VotedByEmails, IdeaStatus (Pending Approval / Approved / Declined), DeclineReason, FinancialYear.
+          </div>
+        </div>
+      </div>
+
+      {/* App_Roles Table */}
+      <div className="card" style={{ padding: 18 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Users size={18} color="#00338d" />
+            <h2 style={{ margin: 0, fontSize: '1.02rem', color: '#0f172a' }}>
+              App_Roles List ({filteredUsers.length} members)
+            </h2>
+          </div>
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Filter member or email..."
+            style={{
+              padding: '7px 12px',
+              borderRadius: 8,
+              border: '1px solid #cbd5e1',
+              fontSize: '0.82rem',
+              minWidth: 240,
+            }}
           />
-          {importStatus?.message && (
-            <div style={{
-              padding: '10px 14px', borderRadius: 8, fontWeight: 600, fontSize: '0.88rem', marginBottom: 14,
-              backgroundColor: importStatus.type === 'error' ? 'rgba(220,38,38,0.1)' : importStatus.type === 'info' ? 'rgba(0,51,141,0.08)' : 'rgba(22,163,74,0.1)',
-              color: importStatus.type === 'error' ? '#dc2626' : importStatus.type === 'info' ? 'var(--primary-blue)' : '#16a34a',
-            }}>
-              {importStatus.message}
-            </div>
-          )}
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <button className="btn-primary" onClick={handleImportCsv} disabled={!csvText.trim()}>
-              Import Employees to SQLite
-            </button>
-          </div>
         </div>
-      )}
 
-      {activeTab === 'rules' && (
-        <div className="card">
-          <h3 style={{ fontSize: '1.1rem', marginBottom: 14 }}>Copilot Rules Engine (SQLite)</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginBottom: 12 }}>
-            <input className="form-control" placeholder="Rule Name" value={newRule.ruleName} onChange={e => setNewRule({ ...newRule, ruleName: e.target.value })} />
-            <input className="form-control" placeholder="Keywords (comma-separated)" value={newRule.keywords} onChange={e => setNewRule({ ...newRule, keywords: e.target.value })} />
-            <input className="form-control" placeholder="Suggested Tech" value={newRule.suggestedTech} onChange={e => setNewRule({ ...newRule, suggestedTech: e.target.value })} />
+        {!canEditRoles && (
+          <div style={{ padding: '8px 12px', borderRadius: 8, background: '#fef3c7', color: '#92400e', fontSize: '0.78rem', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Shield size={14} /> Read-only view: Switch to Ses Priye or Leadership to modify roles in App_Roles.
           </div>
-          <div style={{ display: 'flex', gap: 10, marginBottom: 20 }}>
-            <input className="form-control" placeholder="Copilot recommendation message..." value={newRule.message} onChange={e => setNewRule({ ...newRule, message: e.target.value })} />
-            <button className="btn-primary" onClick={handleAddRule} style={{ whiteSpace: 'nowrap' }}><Plus size={16} /> Add Rule</button>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {rules.map(rule => (
-              <div key={rule.id} style={{ padding: 12, border: '1px solid var(--border-color)', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ fontWeight: 600 }}>{rule.ruleName} <span className="badge badge-info" style={{ marginLeft: 8 }}>{rule.ruleType}</span></div>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Keywords: {rule.keywords} · Tech: {rule.suggestedTech}</div>
-                </div>
-                <button onClick={() => handleDeleteRule(rule.id)} style={{ color: '#E74C3C', cursor: 'pointer', background: 'none', border: 'none' }}><Trash2 size={16} /></button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+        )}
 
-      {activeTab === 'settings' && (
-        <div className="card" style={{ fontSize: '0.92rem', lineHeight: 1.9 }}>
-          <h3 style={{ fontSize: '1.1rem', marginBottom: 12 }}>System Configuration</h3>
-          <div><strong>Backend Engine:</strong> ASP.NET Core Web API + JWT Authentication</div>
-          <div><strong>Database:</strong> SQLite (<code>backend/automationhub.db</code>)</div>
-          <div><strong>File Uploads:</strong> Stored in <code>backend/uploads/</code> + SQLite metadata</div>
-          <div><strong>Default Onboarding Password:</strong> <code>Wecome@123</code> (forced reset on first login)</div>
-          <div><strong>ROI Multipliers:</strong> Daily ×250, Weekly ×52, Monthly ×12, Ad-hoc ×1</div>
-          <div><strong>Gamification:</strong> 10 pts/hr saved + Complexity Bonus (100 / 250 / 500)</div>
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+            <thead>
+              <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                <th style={{ padding: '10px 12px' }}>Name</th>
+                <th style={{ padding: '10px 12px' }}>M365 Email</th>
+                <th style={{ padding: '10px 12px' }}>Department</th>
+                <th style={{ padding: '10px 12px' }}>Designation</th>
+                <th style={{ padding: '10px 12px' }}>Power Apps Role</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredUsers.map(u => (
+                <tr key={u.email} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                  <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>{u.name}</td>
+                  <td style={{ padding: '10px 12px', color: '#475569' }}>{u.email}</td>
+                  <td style={{ padding: '10px 12px', color: '#475569' }}>{u.department}</td>
+                  <td style={{ padding: '10px 12px', color: '#475569' }}>{u.designation}</td>
+                  <td style={{ padding: '10px 12px' }}>
+                    <select
+                      disabled={!canEditRoles}
+                      value={u.role}
+                      onChange={(e) => handleRoleChange(u.email, e.target.value)}
+                      style={{
+                        padding: '5px 8px',
+                        borderRadius: 6,
+                        border: '1px solid #cbd5e1',
+                        fontSize: '0.78rem',
+                        fontWeight: 600,
+                        background: canEditRoles ? '#fff' : '#f8fafc',
+                      }}
+                    >
+                      <option value={ROLES.EMPLOYEE}>Employee</option>
+                      <option value={ROLES.DEVELOPER}>Developer</option>
+                      <option value={ROLES.APPROVER}>Approver (Ses Lead)</option>
+                      <option value={ROLES.LEADERSHIP}>Leadership (Sol / Kumaran / Partner)</option>
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      )}
+      </div>
 
       <Toast toast={toast} />
     </div>

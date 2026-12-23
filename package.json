@@ -5,9 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "backend": "dotnet run --project backend/AutomationHub.Api.csproj --no-restore",
     "build": "vite build",
-    "build:server": "vite build --outDir backend/wwwroot --emptyOutDir",
     "lint": "oxlint",
     "preview": "vite preview"
   },
