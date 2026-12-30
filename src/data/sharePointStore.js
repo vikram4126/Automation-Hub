@@ -4,7 +4,7 @@
 // 2. Automation_Requests (with Team Collaborators + Ses-Controlled % Split)
 // 3. Automation_Ideas
 
-const STORAGE_KEY = 'ah_powerapp_poc_v2';
+const STORAGE_KEY = 'ah_powerapp_poc_v3';
 
 export const ROLES = {
   EMPLOYEE: 'Employee',
@@ -406,8 +406,14 @@ export const buildInitialData = () => {
       tag: 'AI / Copilot',
       author: 'Shreya Vats',
       authorEmail: 'shreyavats@kpmg.com',
-      votes: 14,
-      votedByEmails: ['vikramkumar4@kpmg.com', 'sukhvindersingh@kpmg.com'],
+      votes: 5,
+      votedByEmails: [
+        'shreyavats@kpmg.com',
+        'vikramkumar4@kpmg.com',
+        'sukhvindersingh@kpmg.com',
+        'shantanurana@kpmg.com',
+        'kiranb@kpmg.com',
+      ],
       status: 'Approved',
       rejectionReason: '',
       financialYear: currentFy,
@@ -420,8 +426,13 @@ export const buildInitialData = () => {
       tag: 'Power Apps',
       author: 'Sivani Singh',
       authorEmail: 'sivanisingh1@kpmg.com',
-      votes: 9,
-      votedByEmails: [],
+      votes: 4,
+      votedByEmails: [
+        'sivanisingh1@kpmg.com',
+        'ganeshlala@kpmg.com',
+        'dinakaranv@kpmg.com',
+        'yuwarajbahadur@kpmg.com',
+      ],
       status: 'Pending Approval',
       rejectionReason: '',
       financialYear: currentFy,
@@ -434,8 +445,12 @@ export const buildInitialData = () => {
       tag: 'Power Automate',
       author: 'Dinakaran V',
       authorEmail: 'dinakaranv@kpmg.com',
-      votes: 22,
-      votedByEmails: ['vikramkumar4@kpmg.com'],
+      votes: 3,
+      votedByEmails: [
+        'dinakaranv@kpmg.com',
+        'vikramkumar4@kpmg.com',
+        'iqbalmohamed@kpmg.com',
+      ],
       status: 'Approved',
       rejectionReason: '',
       financialYear: 'FY 2025-26',
