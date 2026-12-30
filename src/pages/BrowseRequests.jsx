@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { CheckCircle2, Hand, X, Users, ExternalLink, Clock, Percent } from 'lucide-react';
+import { CheckCircle2, Hand, X, ExternalLink, Clock, Percent } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useRole } from '../context/RoleContext';
 import Toast, { useToast } from '../components/Toast';
@@ -252,48 +252,28 @@ const BrowseRequests = () => {
                 ) : (
                   items.map(req => {
                     const pr = PRIORITY_STYLE[req.priority] || PRIORITY_STYLE.Medium;
-                    const needsSplit = (req.teamSplits || []).length > 1 && (!req.splitApprovedBySes || req.teamSplits.some(m => m.sharePct === null));
 
                     return (
-                      <div key={req.id} className="kanban-card" onClick={() => openModal(req)}>
+                      <div key={req.id} className="kanban-card" style={{ padding: 12 }} onClick={() => openModal(req)}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                           <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#00338d' }}>
                             {req.id} · {req.dept}
                           </span>
-                          <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: pr.bg, color: pr.color }}>
+                          <span style={{ fontSize: '0.67rem', fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: pr.bg, color: pr.color }}>
                             {req.priority}
                           </span>
                         </div>
 
-                        <div className="card-title" style={{ color: '#0f172a', fontWeight: 700, fontSize: '0.9rem' }}>
+                        <div className="card-title" style={{ color: '#0f172a', fontWeight: 700, fontSize: '0.88rem', marginBottom: 8 }}>
                           {req.title}
                         </div>
 
-                        <div style={{ fontSize: '0.76rem', color: '#64748b', marginBottom: 8 }}>
-                          ~{req.hoursSaved} hrs/yr saved
-                        </div>
-
-                        {req.pickedBy && (
-                          <div style={{ fontSize: '0.74rem', color: '#334155', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 5 }}>
-                            <Users size={12} color="#00338d" />
-                            <span>
-                              {(req.teamSplits || []).map(m => `${m.name.split(' ')[0]}${m.sharePct === null ? ' (?%)' : ` (${m.sharePct}%)`}`).join(', ')}
-                            </span>
-                          </div>
-                        )}
-
-                        {needsSplit && (
-                          <div style={{ fontSize: '0.69rem', fontWeight: 700, color: '#b45309', background: '#fef3c7', padding: '2px 7px', borderRadius: 6, display: 'inline-block', marginBottom: 6 }}>
-                            Ses % Split Pending
-                          </div>
-                        )}
-
-                        <div className="card-meta" style={{ borderTop: '1px solid #f1f5f9', paddingTop: 8, marginTop: 4 }}>
-                          <span style={{ fontSize: '0.73rem' }}>{req.submittedBy}</span>
+                        <div className="card-meta" style={{ borderTop: '1px solid #f1f5f9', paddingTop: 7, marginTop: 0 }}>
+                          <span style={{ fontSize: '0.74rem', fontWeight: 600, color: '#098e7e' }}>~{req.hoursSaved} hrs/yr</span>
                           {col.key === 'open' && !isArchivedFy ? (
                             <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#00338d' }}>Pick →</span>
                           ) : (
-                            <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#098e7e' }}>{req.progress || 0}%</span>
+                            <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#00338d' }}>{req.progress || 0}%</span>
                           )}
                         </div>
                       </div>
@@ -350,6 +330,18 @@ const BrowseRequests = () => {
                   <div style={{ fontWeight: 700 }}>{selectedReq.timeBeforeHrs} hrs · {selectedReq.frequency} (~{selectedReq.hoursSaved} hrs/yr)</div>
                 </div>
                 <div style={{ padding: 10, border: '1px solid #e2e8f0', borderRadius: 8 }}>
+                  <div style={{ color: '#64748b', fontSize: '0.72rem' }}>Assigned Lead &amp; Progress</div>
+                  <div style={{ fontWeight: 700 }}>{selectedReq.pickedBy || 'Unassigned'} · {selectedReq.progress || 0}%</div>
+                </div>
+                <div style={{ padding: 10, border: '1px solid #e2e8f0', borderRadius: 8 }}>
+                  <div style={{ color: '#64748b', fontSize: '0.72rem' }}>Team &amp; Ses % Split</div>
+                  <div style={{ fontWeight: 600 }}>
+                    {(selectedReq.teamSplits || []).length > 0
+                      ? selectedReq.teamSplits.map(m => `${m.name} (${m.sharePct === null ? 'Pending %' : `${m.sharePct}%`})`).join(' · ')
+                      : 'Open to Pick'}
+                  </div>
+                </div>
+                <div style={{ padding: 10, border: '1px solid #e2e8f0', borderRadius: 8 }}>
                   <div style={{ color: '#64748b', fontSize: '0.72rem' }}>Ideal Solution</div>
                   <div style={{ fontWeight: 600 }}>{selectedReq.idealSolution || 'TBD by developer'}</div>
                 </div>
@@ -358,6 +350,12 @@ const BrowseRequests = () => {
                   <div style={{ fontWeight: 600 }}>{selectedReq.benefits || 'Efficiency improvement'}</div>
                 </div>
               </div>
+
+              {selectedReq.progressNotes && (
+                <div style={{ fontSize: '0.79rem', color: '#334155' }}>
+                  <strong>Latest Note:</strong> {selectedReq.progressNotes}
+                </div>
+              )}
 
               {selectedReq.projectUrl && (
                 <a href={selectedReq.projectUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 700 }}>
