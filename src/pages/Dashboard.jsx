@@ -668,8 +668,12 @@ const Dashboard = () => {
                             <td style={{ padding: '8px 4px' }}>
                               <button
                                 type="button"
-                                disabled={isArchivedFy}
-                                onClick={() => toggleIdeaVote(idea.id)}
+                                disabled={isArchivedFy || voted}
+                                title={voted ? 'Liked (cannot undo)' : 'Like idea'}
+                                onClick={() => {
+                                  const res = toggleIdeaVote(idea.id);
+                                  if (res.ok) showToast('Liked!', 'success');
+                                }}
                                 style={{
                                   display: 'inline-flex',
                                   alignItems: 'center',
@@ -677,10 +681,11 @@ const Dashboard = () => {
                                   padding: '3px 7px',
                                   borderRadius: 6,
                                   border: voted ? '1px solid #00338d' : '1px solid #cbd5e1',
-                                  background: voted ? '#eff6ff' : '#f8fafc',
-                                  color: voted ? '#00338d' : '#475569',
+                                  background: voted ? '#00338d' : '#f8fafc',
+                                  color: voted ? '#fff' : '#475569',
                                   fontWeight: 700,
                                   fontSize: '0.72rem',
+                                  cursor: isArchivedFy || voted ? 'default' : 'pointer',
                                 }}
                               >
                                 <ThumbsUp size={11} /> {idea.votes}
@@ -760,8 +765,12 @@ const Dashboard = () => {
                             <td style={{ padding: '9px 4px' }}>
                               <button
                                 type="button"
-                                disabled={isArchivedFy}
-                                onClick={() => toggleIdeaVote(idea.id)}
+                                disabled={isArchivedFy || voted}
+                                title={voted ? 'Liked (cannot undo)' : 'Like idea'}
+                                onClick={() => {
+                                  const res = toggleIdeaVote(idea.id);
+                                  if (res.ok) showToast('Liked!', 'success');
+                                }}
                                 style={{
                                   display: 'inline-flex',
                                   alignItems: 'center',
@@ -769,10 +778,11 @@ const Dashboard = () => {
                                   padding: '4px 8px',
                                   borderRadius: 7,
                                   border: voted ? '1px solid #00338d' : '1px solid #cbd5e1',
-                                  background: voted ? '#eff6ff' : '#f8fafc',
-                                  color: voted ? '#00338d' : '#475569',
+                                  background: voted ? '#00338d' : '#f8fafc',
+                                  color: voted ? '#fff' : '#475569',
                                   fontSize: '0.73rem',
                                   fontWeight: 700,
+                                  cursor: isArchivedFy || voted ? 'default' : 'pointer',
                                 }}
                               >
                                 <ThumbsUp size={11} /> {idea.votes}

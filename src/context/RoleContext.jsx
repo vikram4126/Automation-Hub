@@ -415,23 +415,26 @@ export const RoleProvider = ({ children }) => {
 
   const toggleIdeaVote = useCallback((ideaId) => {
     if (isArchivedFy) return { ok: false, error: 'Archived Financial Year is read-only.' };
+    const target = store.ideas.find(i => i.id === ideaId);
+    if (!target) return { ok: false, error: 'Idea not found.' };
+    const alreadyVoted = (target.votedByEmails || []).includes(currentUser.email);
+    if (alreadyVoted) {
+      return { ok: false, error: 'You already liked this idea.' };
+    }
     persistStore(prev => ({
       ...prev,
       ideas: prev.ideas.map(idea => {
         if (idea.id !== ideaId) return idea;
-        const alreadyVoted = (idea.votedByEmails || []).includes(currentUser.email);
-        const nextVoters = alreadyVoted
-          ? idea.votedByEmails.filter(e => e !== currentUser.email)
-          : [...(idea.votedByEmails || []), currentUser.email];
+        if ((idea.votedByEmails || []).includes(currentUser.email)) return idea;
         return {
           ...idea,
-          votedByEmails: nextVoters,
-          votes: Math.max(0, (idea.votes || 0) + (alreadyVoted ? -1 : 1)),
+          votedByEmails: [...(idea.votedByEmails || []), currentUser.email],
+          votes: (idea.votes || 0) + 1,
         };
       }),
     }));
     return { ok: true };
-  }, [isArchivedFy, currentUser.email, persistStore]);
+  }, [isArchivedFy, store.ideas, currentUser.email, persistStore]);
 
   // Ses-Only: Accept or Decline Idea
   const reviewIdea = useCallback((ideaId, decision, rejectionReason = '') => {

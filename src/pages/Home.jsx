@@ -31,7 +31,12 @@ const Home = () => {
       showToast('Archived FY is read-only.', 'warning');
       return;
     }
-    toggleIdeaVote(ideaId);
+    const res = toggleIdeaVote(ideaId);
+    if (!res.ok) {
+      showToast(res.error || 'Already liked.', 'info');
+    } else {
+      showToast('Liked!', 'success');
+    }
   };
 
   const handleAccept = (idea) => {
@@ -132,8 +137,9 @@ const Home = () => {
                     <td style={{ padding: '12px 16px' }}>
                       <button
                         type="button"
+                        disabled={isArchivedFy || hasVoted}
                         onClick={() => handleVote(idea.id)}
-                        title={hasVoted ? 'Unlike' : 'Like idea'}
+                        title={hasVoted ? 'Liked (cannot undo)' : 'Like idea'}
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -141,10 +147,11 @@ const Home = () => {
                           padding: '6px 11px',
                           borderRadius: 8,
                           border: hasVoted ? '1px solid #00338d' : '1px solid #cbd5e1',
-                          background: hasVoted ? '#eff6ff' : '#f8fafc',
-                          color: hasVoted ? '#00338d' : '#475569',
+                          background: hasVoted ? '#00338d' : '#f8fafc',
+                          color: hasVoted ? '#fff' : '#475569',
                           fontWeight: 700,
                           fontSize: '0.8rem',
+                          cursor: isArchivedFy || hasVoted ? 'default' : 'pointer',
                         }}
                       >
                         <ThumbsUp size={14} />
