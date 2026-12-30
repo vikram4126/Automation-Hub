@@ -1,15 +1,17 @@
 import React, { useState, useMemo } from 'react';
-import { Lightbulb, ThumbsUp, Check, X } from 'lucide-react';
+import { Lightbulb, ThumbsUp, Check, X, Users } from 'lucide-react';
 import { useRole } from '../context/RoleContext';
 import ShareIdeaModal from '../components/ShareIdeaModal';
+import IdeaLikesModal from '../components/IdeaLikesModal';
 import Toast, { useToast } from '../components/Toast';
 
 const Home = () => {
-  const { ideas, currentUser, canApprove, toggleIdeaVote, reviewIdea, isArchivedFy } = useRole();
+  const { ideas, currentUser, canApprove, canViewReports, toggleIdeaVote, reviewIdea, isArchivedFy } = useRole();
   const { toast, showToast } = useToast();
 
   const [filter, setFilter] = useState('All'); // All | Pending | Approved
   const [modalOpen, setModalOpen] = useState(false);
+  const [likesIdea, setLikesIdea] = useState(null);
   const [declineTarget, setDeclineTarget] = useState(null);
   const [declineReason, setDeclineReason] = useState('');
 
@@ -119,7 +121,7 @@ const Home = () => {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
             <thead>
               <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569', fontSize: '0.78rem' }}>
-                <th style={{ padding: '12px 16px', width: 90 }}>Like</th>
+                <th style={{ padding: '12px 16px', width: canViewReports ? 130 : 90 }}>Like</th>
                 <th style={{ padding: '12px 16px' }}>Idea</th>
                 <th style={{ padding: '12px 16px', width: 150 }}>Category</th>
                 <th style={{ padding: '12px 16px', width: 130 }}>Status</th>
@@ -135,28 +137,50 @@ const Home = () => {
                 return (
                   <tr key={idea.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                     <td style={{ padding: '12px 16px' }}>
-                      <button
-                        type="button"
-                        disabled={isArchivedFy || hasVoted}
-                        onClick={() => handleVote(idea.id)}
-                        title={hasVoted ? 'Liked (cannot undo)' : 'Like idea'}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          padding: '6px 11px',
-                          borderRadius: 8,
-                          border: hasVoted ? '1px solid #00338d' : '1px solid #cbd5e1',
-                          background: hasVoted ? '#00338d' : '#f8fafc',
-                          color: hasVoted ? '#fff' : '#475569',
-                          fontWeight: 700,
-                          fontSize: '0.8rem',
-                          cursor: isArchivedFy || hasVoted ? 'default' : 'pointer',
-                        }}
-                      >
-                        <ThumbsUp size={14} />
-                        <span>{idea.votes || 0}</span>
-                      </button>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <button
+                          type="button"
+                          disabled={isArchivedFy || hasVoted}
+                          onClick={() => handleVote(idea.id)}
+                          title={hasVoted ? 'Liked (cannot undo)' : 'Like idea'}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            padding: '6px 11px',
+                            borderRadius: 8,
+                            border: hasVoted ? '1px solid #00338d' : '1px solid #cbd5e1',
+                            background: hasVoted ? '#00338d' : '#f8fafc',
+                            color: hasVoted ? '#fff' : '#475569',
+                            fontWeight: 700,
+                            fontSize: '0.8rem',
+                            cursor: isArchivedFy || hasVoted ? 'default' : 'pointer',
+                          }}
+                        >
+                          <ThumbsUp size={14} />
+                          <span>{idea.votes || 0}</span>
+                        </button>
+                        {canViewReports && (
+                          <button
+                            type="button"
+                            onClick={() => setLikesIdea(idea)}
+                            title="View who liked this idea"
+                            style={{
+                              width: 28,
+                              height: 28,
+                              borderRadius: 7,
+                              border: '1px solid #cbd5e1',
+                              background: '#fff',
+                              color: '#00338d',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Users size={13} />
+                          </button>
+                        )}
+                      </div>
                     </td>
 
                     <td style={{ padding: '12px 16px' }}>
@@ -261,6 +285,8 @@ const Home = () => {
         onClose={() => setModalOpen(false)}
         onCreated={() => showToast('Idea submitted to Ses Priye for approval!', 'success')}
       />
+
+      <IdeaLikesModal idea={likesIdea} onClose={() => setLikesIdea(null)} />
 
       {declineTarget && (
         <div

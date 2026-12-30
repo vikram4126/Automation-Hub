@@ -12,10 +12,12 @@ import {
   Hand,
   TrendingUp,
   ThumbsUp,
+  Users,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useRole, formatFyRange } from '../context/RoleContext';
 import ShareIdeaModal from '../components/ShareIdeaModal';
+import IdeaLikesModal from '../components/IdeaLikesModal';
 import Toast, { useToast } from '../components/Toast';
 
 const HOURLY_RATE_GBP = 38;
@@ -69,6 +71,7 @@ const Dashboard = () => {
 
   // Popups
   const [ideaModalOpen, setIdeaModalOpen] = useState(false);
+  const [likesIdea, setLikesIdea] = useState(null);
   const [approvalsModalOpen, setApprovalsModalOpen] = useState(false);
   const [selectedReqId, setSelectedReqId] = useState(null);
 
@@ -666,30 +669,52 @@ const Dashboard = () => {
                         return (
                           <tr key={idea.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                             <td style={{ padding: '8px 4px' }}>
-                              <button
-                                type="button"
-                                disabled={isArchivedFy || voted}
-                                title={voted ? 'Liked (cannot undo)' : 'Like idea'}
-                                onClick={() => {
-                                  const res = toggleIdeaVote(idea.id);
-                                  if (res.ok) showToast('Liked!', 'success');
-                                }}
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: 4,
-                                  padding: '3px 7px',
-                                  borderRadius: 6,
-                                  border: voted ? '1px solid #00338d' : '1px solid #cbd5e1',
-                                  background: voted ? '#00338d' : '#f8fafc',
-                                  color: voted ? '#fff' : '#475569',
-                                  fontWeight: 700,
-                                  fontSize: '0.72rem',
-                                  cursor: isArchivedFy || voted ? 'default' : 'pointer',
-                                }}
-                              >
-                                <ThumbsUp size={11} /> {idea.votes}
-                              </button>
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                <button
+                                  type="button"
+                                  disabled={isArchivedFy || voted}
+                                  title={voted ? 'Liked (cannot undo)' : 'Like idea'}
+                                  onClick={() => {
+                                    const res = toggleIdeaVote(idea.id);
+                                    if (res.ok) showToast('Liked!', 'success');
+                                  }}
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: 4,
+                                    padding: '3px 7px',
+                                    borderRadius: 6,
+                                    border: voted ? '1px solid #00338d' : '1px solid #cbd5e1',
+                                    background: voted ? '#00338d' : '#f8fafc',
+                                    color: voted ? '#fff' : '#475569',
+                                    fontWeight: 700,
+                                    fontSize: '0.72rem',
+                                    cursor: isArchivedFy || voted ? 'default' : 'pointer',
+                                  }}
+                                >
+                                  <ThumbsUp size={11} /> {idea.votes}
+                                </button>
+                                {canViewReports && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setLikesIdea(idea)}
+                                    title="View who liked this idea"
+                                    style={{
+                                      width: 24,
+                                      height: 24,
+                                      borderRadius: 6,
+                                      border: '1px solid #cbd5e1',
+                                      background: '#fff',
+                                      color: '#00338d',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                    }}
+                                  >
+                                    <Users size={11} />
+                                  </button>
+                                )}
+                              </div>
                             </td>
                             <td style={{ padding: '8px 6px', fontWeight: 600, color: '#0f172a' }}>
                               {idea.title}
@@ -1124,6 +1149,7 @@ const Dashboard = () => {
         onClose={() => setIdeaModalOpen(false)}
         onCreated={() => showToast('Idea submitted to Ses Priye for approval!', 'success')}
       />
+      <IdeaLikesModal idea={likesIdea} onClose={() => setLikesIdea(null)} />
       <Toast toast={toast} />
     </div>
   );
