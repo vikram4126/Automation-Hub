@@ -426,7 +426,7 @@ export const RoleProvider = ({ children }) => {
         return {
           ...idea,
           votedByEmails: nextVoters,
-          votes: nextVoters.length,
+          votes: Math.max(0, (idea.votes || 0) + (alreadyVoted ? -1 : 1)),
         };
       }),
     }));

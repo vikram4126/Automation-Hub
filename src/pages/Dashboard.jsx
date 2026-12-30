@@ -11,11 +11,11 @@ import {
   X,
   Hand,
   TrendingUp,
+  ThumbsUp,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useRole, formatFyRange } from '../context/RoleContext';
 import ShareIdeaModal from '../components/ShareIdeaModal';
-import SubmitRequestModal from '../components/SubmitRequestModal';
 import Toast, { useToast } from '../components/Toast';
 
 const HOURLY_RATE_GBP = 38;
@@ -58,21 +58,24 @@ const Dashboard = () => {
     reviewRequest,
     reviewIdea,
     pickRequest,
+    toggleIdeaVote,
     updateTeamSplitsBySes,
   } = useRole();
 
   const navigate = useNavigate();
   const { toast, showToast } = useToast();
 
-  // Popups (Zero-Scroll Architecture)
+  const isLeaderOrSes = canApprove || currentRole === ROLES.LEADERSHIP;
+
+  // Popups
   const [ideaModalOpen, setIdeaModalOpen] = useState(false);
-  const [requestModalOpen, setRequestModalOpen] = useState(false);
   const [approvalsModalOpen, setApprovalsModalOpen] = useState(false);
   const [selectedReqId, setSelectedReqId] = useState(null);
 
-  // Dashboard Panel Filters / Right Panel Tabs
-  const [leftFilter, setLeftFilter] = useState('all'); // all | split | running | open | done
-  const [rightTab, setRightTab] = useState('trend'); // trend | team | ideas
+  // Panel Filters & Tabs
+  const [leftFilter, setLeftFilter] = useState('all'); // all | split | running | open | done | mine
+  const [leaderRightTab, setLeaderRightTab] = useState('trend'); // trend | team | ideas
+  const [userRightTab, setUserRightTab] = useState('ideas'); // ideas | submissions
 
   // Decline & Ses % Split state inside Modal
   const [declineItem, setDeclineItem] = useState(null); // { type: 'request' | 'idea', id, title }
@@ -95,6 +98,33 @@ const Dashboard = () => {
       r => (r.teamSplits || []).length > 1 && (!r.splitApprovedBySes || r.teamSplits.some(m => m.sharePct === null))
     );
     const completedHours = completed.reduce((s, r) => s + (r.hoursSaved || 0), 0);
+
+    // Current user's personal saved hours share (Ses-approved team % split, or delivered requested hours if non-dev submitter)
+    let myBuiltHours = 0;
+    let myRequestedDeliveredHours = 0;
+    completed.forEach(r => {
+      const splits = r.teamSplits || [];
+      const myMember = splits.find(m => m.email === currentUser?.email);
+      if (myMember) {
+        if (myMember.sharePct !== null && myMember.sharePct !== undefined && r.splitApprovedBySes) {
+          myBuiltHours += Math.round(((r.hoursSaved || 0) * myMember.sharePct) / 100);
+        }
+      } else if (r.pickedByEmail === currentUser?.email && splits.length <= 1) {
+        myBuiltHours += r.hoursSaved || 0;
+      }
+      if (r.submittedByEmail === currentUser?.email) {
+        myRequestedDeliveredHours += r.hoursSaved || 0;
+      }
+    });
+
+    const myRoleHours = myBuiltHours > 0 ? myBuiltHours : myRequestedDeliveredHours;
+    const myHoursLabel =
+      myBuiltHours > 0
+        ? 'Your build share (Ses % split)'
+        : myRequestedDeliveredHours > 0
+        ? 'From your delivered requests'
+        : 'Build or submit ideas to earn share';
+
     const mySubmittedReqs = requests.filter(r => r.submittedByEmail === currentUser?.email);
     const myAssigned = requests.filter(r => {
       const lead = r.pickedByEmail === currentUser?.email;
@@ -121,6 +151,8 @@ const Dashboard = () => {
       completed,
       needsSplit,
       completedHours,
+      myRoleHours,
+      myHoursLabel,
       valueGbp: completedHours * HOURLY_RATE_GBP,
       deptCount,
       mySubmittedReqs,
@@ -147,8 +179,7 @@ const Dashboard = () => {
   }, [users, requests, ROLES.DEVELOPER]);
 
   const leftListItems = useMemo(() => {
-    if (!canApprove && currentRole !== ROLES.LEADERSHIP) {
-      // Employee/Dev: Ready to Pick + My Active Tasks
+    if (!isLeaderOrSes) {
       return leftFilter === 'mine' ? metrics.myAssigned : metrics.openToPick;
     }
     return requests.filter(r => {
@@ -160,7 +191,7 @@ const Dashboard = () => {
       if (leftFilter === 'done') return r.status === 'done';
       return r.approvalStatus === 'Approved';
     });
-  }, [canApprove, currentRole, ROLES.LEADERSHIP, leftFilter, metrics, requests]);
+  }, [isLeaderOrSes, leftFilter, metrics, requests]);
 
   const openProjectModal = (req) => {
     setSelectedReqId(req.id);
@@ -213,7 +244,7 @@ const Dashboard = () => {
   return (
     /* Zero-scroll desktop layout fitting cleanly inside viewport */
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, height: 'calc(100vh - 128px)', minHeight: 540 }}>
-      {/* Top Action Row (Exact Fullstack Header Bar Style) */}
+      {/* Top Action Row */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, flexShrink: 0 }}>
         <div>
           <h1 style={{ fontSize: '1.45rem', margin: 0, color: '#00338d', fontWeight: 700 }}>
@@ -239,12 +270,12 @@ const Dashboard = () => {
             <Lightbulb size={15} color="#7213ea" /> Share Idea
           </button>
 
+          {/* Navigates directly to Submit Request page (/submit) */}
           <button
             type="button"
-            disabled={isArchivedFy}
-            onClick={() => setRequestModalOpen(true)}
+            onClick={() => navigate('/submit')}
             className="btn-primary"
-            style={{ opacity: isArchivedFy ? 0.55 : 1, padding: '8px 15px', fontSize: '0.84rem' }}
+            style={{ padding: '8px 15px', fontSize: '0.84rem' }}
           >
             <PlusCircle size={15} /> Submit Request
           </button>
@@ -271,7 +302,7 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* 4 KPMG KPI Cards Row (Exact Fullstack Design) */}
+      {/* 4 KPMG KPI Cards Row */}
       <div
         style={{
           display: 'grid',
@@ -280,7 +311,7 @@ const Dashboard = () => {
           flexShrink: 0,
         }}
       >
-        {canApprove || currentRole === ROLES.LEADERSHIP ? (
+        {isLeaderOrSes ? (
           <>
             <div className="card kpi-card" style={{ padding: '16px 20px' }}>
               <div className="kpi-title" style={{ marginBottom: 4 }}>Total Hours Saved (YTD)</div>
@@ -389,13 +420,14 @@ const Dashboard = () => {
               </div>
             </div>
 
+            {/* 4th Card: Current User Share / Team Total Hours Saved */}
             <div className="card kpi-card" style={{ padding: '16px 20px' }}>
-              <div className="kpi-title" style={{ marginBottom: 4 }}>Team Hours Saved</div>
+              <div className="kpi-title" style={{ marginBottom: 4 }}>Your Hours / Team Total</div>
               <div className="kpi-value" style={{ fontSize: '1.85rem', color: '#00c0ae' }}>
-                {metrics.completedHours.toLocaleString()}
+                {metrics.myRoleHours.toLocaleString()} / {metrics.completedHours.toLocaleString()}
               </div>
-              <div style={{ fontSize: '0.8rem', color: '#475569' }}>
-                {metrics.completed.length} Completed Tools
+              <div style={{ fontSize: '0.78rem', color: '#475569' }}>
+                {metrics.myHoursLabel}
               </div>
             </div>
           </>
@@ -412,17 +444,15 @@ const Dashboard = () => {
           gap: 18,
         }}
       >
-        {/* LEFT PANEL: Projects & Actions (Internal scroll only) */}
+        {/* LEFT PANEL */}
         <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8, flexWrap: 'wrap' }}>
-            <div style={{ fontWeight: 700, fontSize: '1rem', color: '#172b4d' }}>
-              {canApprove || currentRole === ROLES.LEADERSHIP
-                ? 'Projects Tracker & Ses % Split'
-                : 'Available & My Active Projects'}
+            <div style={{ fontWeight: 700, fontSize: '0.98rem', color: '#172b4d' }}>
+              {isLeaderOrSes ? 'Projects Tracker & Ses % Split' : 'Available & My Active Projects'}
             </div>
 
             <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-              {(canApprove || currentRole === ROLES.LEADERSHIP
+              {(isLeaderOrSes
                 ? [
                     { key: 'all', label: `All (${metrics.approvedReqs.length})` },
                     ...(canApprove ? [{ key: 'split', label: `Needs % (${metrics.needsSplit.length})` }] : []),
@@ -444,6 +474,7 @@ const Dashboard = () => {
                     borderRadius: 7,
                     fontSize: '0.74rem',
                     fontWeight: 600,
+                    whiteSpace: 'nowrap',
                     background: leftFilter === pill.key ? '#00338d' : '#f1f5f9',
                     color: leftFilter === pill.key ? '#fff' : '#475569',
                   }}
@@ -454,7 +485,6 @@ const Dashboard = () => {
             </div>
           </div>
 
-          {/* Internal Scrollable List */}
           <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, paddingRight: 4 }}>
             {leftListItems.length === 0 ? (
               <div style={{ padding: 24, textAlign: 'center', color: '#64748b', fontSize: '0.84rem' }}>
@@ -523,120 +553,233 @@ const Dashboard = () => {
           </div>
 
           <div style={{ paddingTop: 10, borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem' }}>
-            <span style={{ color: '#64748b' }}>Click any item to inspect details, pick, or manage Ses % Split</span>
-            <button type="button" onClick={() => navigate('/browse')} style={{ fontWeight: 700, color: '#00338d' }}>
+            <span style={{ color: '#64748b' }}>
+              {isLeaderOrSes
+                ? 'Click any item to inspect details, pick, or manage Ses % Split'
+                : 'Click any open request to view full details & pick it'}
+            </span>
+            <button type="button" onClick={() => navigate('/browse')} style={{ fontWeight: 700, color: '#00338d', whiteSpace: 'nowrap' }}>
               Open Kanban Board →
             </button>
           </div>
         </div>
 
-        {/* RIGHT PANEL: Clean Tabbed Card (ROI Oct–Sep Chart | Team | Idea Board) */}
-        <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8 }}>
-            <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#172b4d', whiteSpace: 'nowrap' }}>
-              {rightTab === 'trend'
-                ? 'ROI Trend (Oct–Sep)'
-                : rightTab === 'team'
-                ? `Team Tracking (${developerWorkload.length})`
-                : `Idea Board (${ideas.length})`}
+        {/* RIGHT PANEL: Leadership/Ses sees ROI Trend | Team | Ideas; Employee/Dev sees ONLY Idea Board | My Submissions */}
+        {isLeaderOrSes ? (
+          <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8 }}>
+              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#172b4d', whiteSpace: 'nowrap' }}>
+                {leaderRightTab === 'trend'
+                  ? 'ROI Trend (Oct–Sep)'
+                  : leaderRightTab === 'team'
+                  ? `Team Tracking (${developerWorkload.length})`
+                  : `Idea Board (${ideas.length})`}
+              </div>
+
+              <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
+                {[
+                  { key: 'trend', label: 'ROI Trend' },
+                  { key: 'team', label: 'Team' },
+                  { key: 'ideas', label: 'Ideas' },
+                ].map(t => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => setLeaderRightTab(t.key)}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 7,
+                      fontSize: '0.74rem',
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                      background: leaderRightTab === t.key ? '#00338d' : '#f1f5f9',
+                      color: leaderRightTab === t.key ? '#fff' : '#475569',
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
-              {[
-                { key: 'trend', label: 'ROI Trend' },
-                ...(canApprove || currentRole === ROLES.LEADERSHIP ? [{ key: 'team', label: 'Team' }] : []),
-                { key: 'ideas', label: 'Ideas' },
-              ].map(t => (
-                <button
-                  key={t.key}
-                  type="button"
-                  onClick={() => setRightTab(t.key)}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: 7,
-                    fontSize: '0.74rem',
-                    fontWeight: 600,
-                    whiteSpace: 'nowrap',
-                    background: rightTab === t.key ? '#00338d' : '#f1f5f9',
-                    color: rightTab === t.key ? '#fff' : '#475569',
-                  }}
-                >
-                  {t.label}
-                </button>
-              ))}
+            <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: leaderRightTab === 'trend' ? 'space-between' : 'flex-start', gap: 10 }}>
+              {leaderRightTab === 'trend' && (
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gap: 6, alignItems: 'end', height: 220, paddingTop: 20 }}>
+                    {metrics.monthlySeries.map(item => {
+                      const pct = Math.max(6, Math.round((item.hours / metrics.maxMonthHours) * 100));
+                      return (
+                        <div key={item.label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end', gap: 5 }}>
+                          <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#334155' }}>
+                            {item.hours > 0 ? item.hours : ''}
+                          </div>
+                          <div
+                            style={{
+                              width: '100%',
+                              maxWidth: 24,
+                              height: item.hours > 0 ? `${Math.max(12, pct)}%` : 4,
+                              background: item.hours > 0 ? 'linear-gradient(180deg, #00338d, #0091da)' : '#e2e8f0',
+                              borderRadius: '5px 5px 0 0',
+                            }}
+                          />
+                          <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600 }}>{item.label}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div style={{ padding: 12, borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
+                    <span>Completed: <strong>{metrics.completed.length}</strong> · Running: <strong>{metrics.running.length}</strong></span>
+                    <span style={{ color: '#098e7e', fontWeight: 700 }}>£{metrics.valueGbp.toLocaleString()} YTD</span>
+                  </div>
+                </>
+              )}
+
+              {leaderRightTab === 'team' && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  {developerWorkload.map(dev => (
+                    <div key={dev.email} style={{ padding: 10, borderRadius: 8, border: '1px solid #e2e8f0', background: '#f8fafc' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.8rem', color: '#0f172a' }}>{dev.name}</div>
+                      <div style={{ fontSize: '0.7rem', color: '#64748b', marginBottom: 4 }}>{dev.department}</div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', fontWeight: 700 }}>
+                        <span style={{ color: '#00338d' }}>{dev.activeCount} Active</span>
+                        <span style={{ color: '#16a34a' }}>{dev.doneCount} Done</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {leaderRightTab === 'ideas' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {ideas.map(idea => (
+                    <div key={idea.id} style={{ padding: 10, borderRadius: 8, border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {idea.title}
+                        </div>
+                        <div style={{ fontSize: '0.72rem', color: '#64748b' }}>{idea.tag} · {idea.status}</div>
+                      </div>
+                      <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#00338d', background: '#eff6ff', padding: '3px 8px', borderRadius: 999 }}>
+                        {idea.votes} 👍
+                      </span>
+                    </div>
+                  ))}
+                  <button type="button" onClick={() => navigate('/ideas')} style={{ fontSize: '0.78rem', fontWeight: 700, color: '#00338d', alignSelf: 'flex-end' }}>
+                    Open Idea Board →
+                  </button>
+                </div>
+              )}
             </div>
           </div>
+        ) : (
+          /* Normal Employee / Developer Right Panel: ONLY Idea Board & My Submissions (No Leadership ROI Chart) */
+          <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8 }}>
+              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#172b4d', whiteSpace: 'nowrap' }}>
+                {userRightTab === 'ideas'
+                  ? `Idea Board (${ideas.filter(i => i.status !== 'Declined' || i.authorEmail === currentUser?.email).length})`
+                  : `My Submissions (${metrics.mySubmittedReqs.length})`}
+              </div>
 
-          <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: rightTab === 'trend' ? 'space-between' : 'flex-start', gap: 10 }}>
-            {rightTab === 'trend' && (
-              <>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gap: 6, alignItems: 'end', height: 220, paddingTop: 20 }}>
-                  {metrics.monthlySeries.map(item => {
-                    const pct = Math.max(6, Math.round((item.hours / metrics.maxMonthHours) * 100));
+              <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
+                {[
+                  { key: 'ideas', label: 'Idea Board' },
+                  { key: 'submissions', label: 'My Requests' },
+                ].map(t => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => setUserRightTab(t.key)}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 7,
+                      fontSize: '0.74rem',
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                      background: userRightTab === t.key ? '#00338d' : '#f1f5f9',
+                      color: userRightTab === t.key ? '#fff' : '#475569',
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {userRightTab === 'ideas' ? (
+                ideas
+                  .filter(i => i.status !== 'Declined' || i.authorEmail === currentUser?.email)
+                  .map(idea => {
+                    const voted = (idea.votedByEmails || []).includes(currentUser?.email);
                     return (
-                      <div key={item.label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end', gap: 5 }}>
-                        <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#334155' }}>
-                          {item.hours > 0 ? item.hours : ''}
+                      <div key={idea.id} style={{ padding: 11, borderRadius: 8, border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {idea.title}
+                          </div>
+                          <div style={{ fontSize: '0.73rem', color: '#64748b' }}>
+                            {idea.tag} · {idea.status === 'Pending Approval' ? 'Awaiting' : idea.status}
+                          </div>
                         </div>
-                        <div
+                        <button
+                          type="button"
+                          disabled={isArchivedFy}
+                          onClick={() => toggleIdeaVote(idea.id)}
                           style={{
-                            width: '100%',
-                            maxWidth: 24,
-                            height: item.hours > 0 ? `${Math.max(12, pct)}%` : 4,
-                            background: item.hours > 0 ? 'linear-gradient(180deg, #00338d, #0091da)' : '#e2e8f0',
-                            borderRadius: '5px 5px 0 0',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            padding: '4px 9px',
+                            borderRadius: 999,
+                            border: voted ? '1px solid #00338d' : '1px solid #cbd5e1',
+                            background: voted ? '#eff6ff' : '#f8fafc',
+                            color: voted ? '#00338d' : '#475569',
+                            fontSize: '0.74rem',
+                            fontWeight: 700,
+                            flexShrink: 0,
                           }}
-                        />
-                        <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600 }}>{item.label}</div>
+                        >
+                          <ThumbsUp size={12} /> {idea.votes}
+                        </button>
                       </div>
                     );
-                  })}
+                  })
+              ) : metrics.mySubmittedReqs.length === 0 ? (
+                <div style={{ padding: 20, textAlign: 'center', color: '#64748b', fontSize: '0.82rem' }}>
+                  You haven&apos;t submitted any requests yet. Click <strong>Submit Request</strong> above to start.
                 </div>
-
-                <div style={{ padding: 12, borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
-                  <span>Completed: <strong>{metrics.completed.length}</strong> · Running: <strong>{metrics.running.length}</strong></span>
-                  <span style={{ color: '#098e7e', fontWeight: 700 }}>£{metrics.valueGbp.toLocaleString()} YTD</span>
-                </div>
-              </>
-            )}
-
-            {rightTab === 'team' && (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                {developerWorkload.map(dev => (
-                  <div key={dev.email} style={{ padding: 10, borderRadius: 8, border: '1px solid #e2e8f0', background: '#f8fafc' }}>
-                    <div style={{ fontWeight: 700, fontSize: '0.8rem', color: '#0f172a' }}>{dev.name}</div>
-                    <div style={{ fontSize: '0.7rem', color: '#64748b', marginBottom: 4 }}>{dev.department}</div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', fontWeight: 700 }}>
-                      <span style={{ color: '#00338d' }}>{dev.activeCount} Active</span>
-                      <span style={{ color: '#16a34a' }}>{dev.doneCount} Done</span>
+              ) : (
+                metrics.mySubmittedReqs.map(req => (
+                  <div
+                    key={req.id}
+                    onClick={() => openProjectModal(req)}
+                    style={{ padding: 11, borderRadius: 8, border: '1px solid #e2e8f0', cursor: 'pointer' }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', fontWeight: 700 }}>
+                      <span style={{ color: '#0f172a' }}>{req.id} · {req.title}</span>
+                      <span style={{ color: '#00338d' }}>{req.progress || 0}%</span>
+                    </div>
+                    <div style={{ fontSize: '0.73rem', color: '#64748b', marginTop: 3 }}>
+                      Approval: {req.approvalStatus} · {req.pickedBy ? `Dev: ${req.pickedBy}` : 'Unassigned'}
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
+                ))
+              )}
+            </div>
 
-            {rightTab === 'ideas' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {ideas.map(idea => (
-                  <div key={idea.id} style={{ padding: 10, borderRadius: 8, border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {idea.title}
-                      </div>
-                      <div style={{ fontSize: '0.72rem', color: '#64748b' }}>{idea.tag} · {idea.status}</div>
-                    </div>
-                    <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#00338d', background: '#eff6ff', padding: '3px 8px', borderRadius: 999 }}>
-                      {idea.votes} 👍
-                    </span>
-                  </div>
-                ))}
-                <button type="button" onClick={() => navigate('/ideas')} style={{ fontSize: '0.78rem', fontWeight: 700, color: '#00338d', alignSelf: 'flex-end' }}>
-                  Open Idea Board →
-                </button>
-              </div>
-            )}
+            <div style={{ paddingTop: 10, borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                onClick={() => navigate(userRightTab === 'ideas' ? '/ideas' : '/my-requests')}
+                style={{ fontSize: '0.78rem', fontWeight: 700, color: '#00338d' }}
+              >
+                {userRightTab === 'ideas' ? 'Open Full Idea Board →' : 'View All My Submissions →'}
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* ================= SINGLE PROJECT DETAIL / PICK / SES % SPLIT MODAL ================= */}
@@ -696,7 +839,6 @@ const Dashboard = () => {
                 </a>
               )}
 
-              {/* Ses-Only Inline Team % Split Editor */}
               {canApprove && (selectedReq.teamSplits || []).length > 0 && !isArchivedFy && (
                 <div style={{ padding: 14, borderRadius: 10, background: '#f8fafc', border: '1px solid #cbd5e1' }}>
                   <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#00338d', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -927,11 +1069,6 @@ const Dashboard = () => {
         isOpen={ideaModalOpen}
         onClose={() => setIdeaModalOpen(false)}
         onCreated={() => showToast('Idea submitted to Ses Priye for approval!', 'success')}
-      />
-      <SubmitRequestModal
-        isOpen={requestModalOpen}
-        onClose={() => setRequestModalOpen(false)}
-        onSubmitted={(req) => showToast(`${req.id} submitted to Ses Priye for approval!`, 'success')}
       />
       <Toast toast={toast} />
     </div>
