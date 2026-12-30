@@ -652,19 +652,52 @@ const Dashboard = () => {
 
               {leaderRightTab === 'ideas' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {ideas.map(idea => (
-                    <div key={idea.id} style={{ padding: 10, borderRadius: 8, border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {idea.title}
-                        </div>
-                        <div style={{ fontSize: '0.72rem', color: '#64748b' }}>{idea.tag} · {idea.status}</div>
-                      </div>
-                      <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#00338d', background: '#eff6ff', padding: '3px 8px', borderRadius: 999 }}>
-                        {idea.votes} 👍
-                      </span>
-                    </div>
-                  ))}
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#64748b', fontSize: '0.72rem' }}>
+                        <th style={{ padding: '6px 4px', width: 58 }}>Like</th>
+                        <th style={{ padding: '6px 6px' }}>Idea</th>
+                        <th style={{ padding: '6px 4px', width: 80 }}>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ideas.map(idea => {
+                        const voted = (idea.votedByEmails || []).includes(currentUser?.email);
+                        return (
+                          <tr key={idea.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: '8px 4px' }}>
+                              <button
+                                type="button"
+                                disabled={isArchivedFy}
+                                onClick={() => toggleIdeaVote(idea.id)}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                  padding: '3px 7px',
+                                  borderRadius: 6,
+                                  border: voted ? '1px solid #00338d' : '1px solid #cbd5e1',
+                                  background: voted ? '#eff6ff' : '#f8fafc',
+                                  color: voted ? '#00338d' : '#475569',
+                                  fontWeight: 700,
+                                  fontSize: '0.72rem',
+                                }}
+                              >
+                                <ThumbsUp size={11} /> {idea.votes}
+                              </button>
+                            </td>
+                            <td style={{ padding: '8px 6px', fontWeight: 600, color: '#0f172a' }}>
+                              {idea.title}
+                              <div style={{ fontSize: '0.69rem', fontWeight: 400, color: '#64748b' }}>{idea.tag}</div>
+                            </td>
+                            <td style={{ padding: '8px 4px', fontSize: '0.7rem', fontWeight: 700, color: idea.status === 'Approved' ? '#166534' : idea.status === 'Declined' ? '#991b1b' : '#92400e' }}>
+                              {idea.status === 'Pending Approval' ? 'Awaiting' : idea.status}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                   <button type="button" onClick={() => navigate('/ideas')} style={{ fontSize: '0.78rem', fontWeight: 700, color: '#00338d', alignSelf: 'flex-end' }}>
                     Open Idea Board →
                   </button>
@@ -709,43 +742,54 @@ const Dashboard = () => {
 
             <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
               {userRightTab === 'ideas' ? (
-                ideas
-                  .filter(i => i.status !== 'Declined' || i.authorEmail === currentUser?.email)
-                  .map(idea => {
-                    const voted = (idea.votedByEmails || []).includes(currentUser?.email);
-                    return (
-                      <div key={idea.id} style={{ padding: 11, borderRadius: 8, border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {idea.title}
-                          </div>
-                          <div style={{ fontSize: '0.73rem', color: '#64748b' }}>
-                            {idea.tag} · {idea.status === 'Pending Approval' ? 'Awaiting' : idea.status}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={isArchivedFy}
-                          onClick={() => toggleIdeaVote(idea.id)}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4,
-                            padding: '4px 9px',
-                            borderRadius: 999,
-                            border: voted ? '1px solid #00338d' : '1px solid #cbd5e1',
-                            background: voted ? '#eff6ff' : '#f8fafc',
-                            color: voted ? '#00338d' : '#475569',
-                            fontSize: '0.74rem',
-                            fontWeight: 700,
-                            flexShrink: 0,
-                          }}
-                        >
-                          <ThumbsUp size={12} /> {idea.votes}
-                        </button>
-                      </div>
-                    );
-                  })
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.79rem' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#64748b', fontSize: '0.72rem' }}>
+                      <th style={{ padding: '6px 4px', width: 62 }}>Like</th>
+                      <th style={{ padding: '6px 6px' }}>Idea</th>
+                      <th style={{ padding: '6px 4px', width: 82 }}>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ideas
+                      .filter(i => i.status !== 'Declined' || i.authorEmail === currentUser?.email)
+                      .map(idea => {
+                        const voted = (idea.votedByEmails || []).includes(currentUser?.email);
+                        return (
+                          <tr key={idea.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: '9px 4px' }}>
+                              <button
+                                type="button"
+                                disabled={isArchivedFy}
+                                onClick={() => toggleIdeaVote(idea.id)}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                  padding: '4px 8px',
+                                  borderRadius: 7,
+                                  border: voted ? '1px solid #00338d' : '1px solid #cbd5e1',
+                                  background: voted ? '#eff6ff' : '#f8fafc',
+                                  color: voted ? '#00338d' : '#475569',
+                                  fontSize: '0.73rem',
+                                  fontWeight: 700,
+                                }}
+                              >
+                                <ThumbsUp size={11} /> {idea.votes}
+                              </button>
+                            </td>
+                            <td style={{ padding: '9px 6px' }}>
+                              <div style={{ fontWeight: 700, color: '#0f172a' }}>{idea.title}</div>
+                              <div style={{ fontSize: '0.7rem', color: '#64748b' }}>{idea.tag}</div>
+                            </td>
+                            <td style={{ padding: '9px 4px', fontSize: '0.71rem', fontWeight: 700, color: idea.status === 'Approved' ? '#166534' : '#92400e' }}>
+                              {idea.status === 'Pending Approval' ? 'Awaiting' : idea.status}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
               ) : metrics.mySubmittedReqs.length === 0 ? (
                 <div style={{ padding: 20, textAlign: 'center', color: '#64748b', fontSize: '0.82rem' }}>
                   You haven&apos;t submitted any requests yet. Click <strong>Submit Request</strong> above to start.
