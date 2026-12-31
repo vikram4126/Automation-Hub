@@ -373,55 +373,67 @@ const BrowseRequests = () => {
                 </a>
               )}
 
-              {canApprove && (selectedReq.teamSplits || []).length > 0 && !isArchivedFy && (
-                <div style={{ padding: 14, borderRadius: 10, background: '#f8fafc', border: '1px solid #cbd5e1' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#00338d', display: 'flex', alignItems: 'center', gap: 6 }}>
+              {(selectedReq.teamSplits || []).length > 0 && (
+                <div style={{ padding: '12px 14px', borderRadius: 10, background: '#f8fafc', border: '1px solid #cbd5e1' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#00338d', display: 'flex', alignItems: 'center', gap: 6 }}>
                       <Percent size={14} /> Team Work Share (% Split)
                     </div>
-                    <span
-                      style={{
-                        fontSize: '0.74rem',
-                        fontWeight: 700,
-                        padding: '2px 9px',
-                        borderRadius: 999,
-                        background: splitTotal === 100 ? '#dcfce7' : '#fee2e2',
-                        color: splitTotal === 100 ? '#166534' : '#991b1b',
-                      }}
-                    >
-                      Total: {splitTotal}%
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {splitDraft.map(m => (
-                      <div
-                        key={m.email}
+                    {canApprove && !isArchivedFy ? (
+                      <span
                         style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          padding: '7px 10px',
-                          borderRadius: 8,
-                          background: '#fff',
-                          border: '1px solid #e2e8f0',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          background: splitTotal === 100 ? '#dcfce7' : '#fee2e2',
+                          color: splitTotal === 100 ? '#166534' : '#991b1b',
                         }}
                       >
-                        <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#0f172a' }}>{m.name}</span>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <input
-                            type="number"
-                            min="0"
-                            max="100"
-                            value={m.sharePct}
-                            onChange={(e) => {
-                              const val = e.target.value === '' ? 0 : Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
-                              setSplitDraft(prev => prev.map(item => (item.email === m.email ? { ...item, sharePct: val } : item)));
-                            }}
-                            style={{ width: 62, padding: '5px 8px', borderRadius: 6, border: '1px solid #cbd5e1', textAlign: 'center', fontWeight: 700, fontSize: '0.82rem' }}
-                          />
-                          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#64748b' }}>%</span>
-                        </div>
-                      </div>
+                        Total: {splitTotal}%
+                      </span>
+                    ) : (
+                      <span
+                        style={{
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          background: selectedReq.splitApprovedBySes ? '#dcfce7' : '#fef3c7',
+                          color: selectedReq.splitApprovedBySes ? '#166534' : '#92400e',
+                        }}
+                      >
+                        {selectedReq.splitApprovedBySes ? 'Approved by Ses' : 'Pending Ses'}
+                      </span>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 10px', fontSize: '0.82rem', color: '#0f172a' }}>
+                    {(canApprove && !isArchivedFy ? splitDraft : selectedReq.teamSplits).map((m, idx, arr) => (
+                      <span key={m.email} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <span style={{ fontWeight: 600 }}>{m.name}</span>
+                        {canApprove && !isArchivedFy ? (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                            <input
+                              type="number"
+                              min="0"
+                              max="100"
+                              value={m.sharePct}
+                              onChange={(e) => {
+                                const val = e.target.value === '' ? 0 : Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
+                                setSplitDraft(prev => prev.map(item => (item.email === m.email ? { ...item, sharePct: val } : item)));
+                              }}
+                              style={{ width: 52, padding: '3px 5px', borderRadius: 6, border: '1px solid #cbd5e1', textAlign: 'center', fontWeight: 700, fontSize: '0.8rem', background: '#fff' }}
+                            />
+                            <span style={{ fontWeight: 700, color: '#64748b' }}>%</span>
+                          </span>
+                        ) : (
+                          <span style={{ fontWeight: 700, color: m.sharePct === null ? '#b45309' : '#00338d' }}>
+                            ({m.sharePct === null ? 'Pending' : `${m.sharePct}%`})
+                          </span>
+                        )}
+                        {idx < arr.length - 1 && <span style={{ color: '#94a3b8', fontWeight: 700 }}>,</span>}
+                      </span>
                     ))}
                   </div>
                 </div>
