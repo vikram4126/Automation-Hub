@@ -531,22 +531,42 @@ const Dashboard = () => {
                     </div>
 
                     {(req.teamSplits || []).length > 0 && (
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-                        {req.teamSplits.map(m => (
-                          <span
-                            key={m.email}
-                            style={{
-                              fontSize: '0.69rem',
-                              fontWeight: 700,
-                              padding: '2px 7px',
-                              borderRadius: 999,
-                              background: m.sharePct === null ? '#fef3c7' : '#eff6ff',
-                              color: m.sharePct === null ? '#92400e' : '#1e40af',
-                            }}
-                          >
-                            {m.name}: {m.sharePct === null ? 'Pending Ses %' : `${m.sharePct}%`}
-                          </span>
-                        ))}
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 }}>
+                        {!req.splitApprovedBySes || req.teamSplits.some(m => m.sharePct === null) ? (
+                          <>
+                            <span style={{ fontSize: '0.73rem', color: '#475569' }}>
+                              Team: <strong>{req.teamSplits.map(m => m.name).join(', ')}</strong>
+                            </span>
+                            <span
+                              style={{
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                padding: '2px 8px',
+                                borderRadius: 999,
+                                background: '#fef3c7',
+                                color: '#92400e',
+                              }}
+                            >
+                              % Split Pending
+                            </span>
+                          </>
+                        ) : (
+                          req.teamSplits.map(m => (
+                            <span
+                              key={m.email}
+                              style={{
+                                fontSize: '0.69rem',
+                                fontWeight: 700,
+                                padding: '2px 8px',
+                                borderRadius: 999,
+                                background: '#eff6ff',
+                                color: '#1e40af',
+                              }}
+                            >
+                              {m.name} ({m.sharePct}%)
+                            </span>
+                          ))
+                        )}
                       </div>
                     )}
                   </div>
@@ -878,9 +898,19 @@ const Dashboard = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            style={{ width: '100%', maxWidth: 580, background: '#fff', borderRadius: 14, overflow: 'hidden', boxShadow: '0 24px 56px rgba(15,23,42,0.28)' }}
+            style={{
+              width: '100%',
+              maxWidth: 560,
+              maxHeight: '86vh',
+              background: '#fff',
+              borderRadius: 14,
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+              boxShadow: '0 24px 56px rgba(15,23,42,0.28)',
+            }}
           >
-            <div style={{ background: 'linear-gradient(135deg, #00338d, #1e49e2)', color: '#fff', padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ background: 'linear-gradient(135deg, #00338d, #1e49e2)', color: '#fff', padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
               <div>
                 <div style={{ fontSize: '0.74rem', opacity: 0.85 }}>{selectedReq.id} · {selectedReq.dept} · ~{selectedReq.hoursSaved} hrs/yr</div>
                 <h3 style={{ margin: '2px 0 0', fontSize: '1.08rem', color: '#fff' }}>{selectedReq.title}</h3>
@@ -890,8 +920,9 @@ const Dashboard = () => {
               </button>
             </div>
 
-            <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <p style={{ margin: 0, fontSize: '0.84rem', color: '#334155', background: '#f8fafc', padding: 12, borderRadius: 8 }}>
+            {/* Scrollable Middle Body */}
+            <div style={{ padding: 20, overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <p style={{ margin: 0, fontSize: '0.84rem', color: '#334155', background: '#f8fafc', padding: 12, borderRadius: 8, lineHeight: 1.5 }}>
                 {selectedReq.desc}
               </p>
 
@@ -907,7 +938,7 @@ const Dashboard = () => {
               </div>
 
               {selectedReq.progressNotes && (
-                <div style={{ fontSize: '0.79rem', color: '#334155' }}>
+                <div style={{ fontSize: '0.79rem', color: '#334155', background: '#f8fafc', padding: '8px 12px', borderRadius: 8 }}>
                   <strong>Note:</strong> {selectedReq.progressNotes}
                 </div>
               )}
@@ -920,35 +951,62 @@ const Dashboard = () => {
 
               {canApprove && (selectedReq.teamSplits || []).length > 0 && !isArchivedFy && (
                 <div style={{ padding: 14, borderRadius: 10, background: '#f8fafc', border: '1px solid #cbd5e1' }}>
-                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#00338d', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <Percent size={14} /> Ses-Only Team % Split (Must Total 100%)
-                  </div>
-                  <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-                    {splitDraft.map(m => (
-                      <label key={m.email} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', fontWeight: 600 }}>
-                        <span>{m.name}</span>
-                        <input
-                          type="number"
-                          min="0"
-                          max="100"
-                          value={m.sharePct}
-                          onChange={(e) => {
-                            const val = e.target.value === '' ? 0 : Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
-                            setSplitDraft(prev => prev.map(item => (item.email === m.email ? { ...item, sharePct: val } : item)));
-                          }}
-                          style={{ width: 62, padding: '4px 6px', borderRadius: 6, border: '1px solid #cbd5e1', textAlign: 'center', fontWeight: 700 }}
-                        />
-                        <span>%</span>
-                      </label>
-                    ))}
-                    <div style={{ marginLeft: 'auto', fontSize: '0.78rem', fontWeight: 700, color: splitTotal === 100 ? '#16a34a' : '#dc2626' }}>
-                      Total: {splitTotal}%
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#00338d', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Percent size={14} /> Team Work Share (% Split)
                     </div>
+                    <span
+                      style={{
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        padding: '2px 9px',
+                        borderRadius: 999,
+                        background: splitTotal === 100 ? '#dcfce7' : '#fee2e2',
+                        color: splitTotal === 100 ? '#166534' : '#991b1b',
+                      }}
+                    >
+                      Total: {splitTotal}%
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {splitDraft.map(m => (
+                      <div
+                        key={m.email}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          padding: '7px 10px',
+                          borderRadius: 8,
+                          background: '#fff',
+                          border: '1px solid #e2e8f0',
+                        }}
+                      >
+                        <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#0f172a' }}>{m.name}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <input
+                            type="number"
+                            min="0"
+                            max="100"
+                            value={m.sharePct}
+                            onChange={(e) => {
+                              const val = e.target.value === '' ? 0 : Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
+                              setSplitDraft(prev => prev.map(item => (item.email === m.email ? { ...item, sharePct: val } : item)));
+                            }}
+                            style={{ width: 64, padding: '5px 8px', borderRadius: 6, border: '1px solid #cbd5e1', textAlign: 'center', fontWeight: 700, fontSize: '0.82rem' }}
+                          />
+                          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#64748b' }}>%</span>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
+            </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 4 }}>
+            {/* Fixed Footer */}
+            <div style={{ padding: '14px 20px', borderTop: '1px solid #e2e8f0', background: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                 <div style={{ display: 'flex', gap: 8 }}>
                   {selectedReq.approvalStatus === 'Approved' && selectedReq.status === 'open' && !isArchivedFy && (
                     <button
@@ -987,7 +1045,6 @@ const Dashboard = () => {
                   Close
                 </button>
               </div>
-            </div>
           </div>
         </div>
       )}
