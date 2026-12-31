@@ -530,42 +530,24 @@ const Dashboard = () => {
                       <span style={{ fontWeight: 700, color: '#098e7e' }}>~{req.hoursSaved} hrs/yr</span>
                     </div>
 
-                    {(req.teamSplits || []).length > 0 && (
+                    {(req.teamSplits || []).length > 1 && (
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 }}>
-                        {!req.splitApprovedBySes || req.teamSplits.some(m => m.sharePct === null) ? (
-                          <>
-                            <span style={{ fontSize: '0.73rem', color: '#475569' }}>
-                              Team: <strong>{req.teamSplits.map(m => m.name).join(', ')}</strong>
-                            </span>
-                            <span
-                              style={{
-                                fontSize: '0.68rem',
-                                fontWeight: 700,
-                                padding: '2px 8px',
-                                borderRadius: 999,
-                                background: '#fef3c7',
-                                color: '#92400e',
-                              }}
-                            >
-                              % Split Pending
-                            </span>
-                          </>
-                        ) : (
-                          req.teamSplits.map(m => (
-                            <span
-                              key={m.email}
-                              style={{
-                                fontSize: '0.69rem',
-                                fontWeight: 700,
-                                padding: '2px 8px',
-                                borderRadius: 999,
-                                background: '#eff6ff',
-                                color: '#1e40af',
-                              }}
-                            >
-                              {m.name} ({m.sharePct}%)
-                            </span>
-                          ))
+                        <span style={{ fontSize: '0.73rem', color: '#475569' }}>
+                          Team: <strong>{req.teamSplits.map(m => m.name).join(', ')}</strong>
+                        </span>
+                        {(!req.splitApprovedBySes || req.teamSplits.some(m => m.sharePct === null)) && (
+                          <span
+                            style={{
+                              fontSize: '0.68rem',
+                              fontWeight: 700,
+                              padding: '2px 8px',
+                              borderRadius: 999,
+                              background: '#fef3c7',
+                              color: '#92400e',
+                            }}
+                          >
+                            % Split Pending
+                          </span>
                         )}
                       </div>
                     )}
